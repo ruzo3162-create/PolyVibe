@@ -30,12 +30,6 @@
         tagName === 'SELECT' || target.isContentEditable === true;
   }
 
-  // An element absorbs the key only if it both overflows on the axis being
-  // scrolled and is configured to scroll on that axis. The cheap dimension
-  // test runs first because getComputedStyle forces a style recalc, and this
-  // runs on every keypress. Each axis is read from its own longhand: the
-  // 'overflow' shorthand serializes as two values when the axes differ, which
-  // is the common 'overflow-x: hidden; overflow-y: auto' pane.
   function canScroll(node, horizontal) {
     const overflows = horizontal ? node.scrollWidth > node.clientWidth
                                  : node.scrollHeight > node.clientHeight;
@@ -45,9 +39,6 @@
     return overflow === 'auto' || overflow === 'scroll';
   }
 
-  // Walks up from the event target so nested scrollers keep their behavior.
-  // <body> is included because pages that pin the root height make it the
-  // scroll container.
   function hasScrollableAncestor(target, horizontal) {
     let node = target;
     while (node && node !== document.documentElement) {
@@ -60,7 +51,6 @@
   function rootCanScroll(horizontal) {
     const scroller = document.scrollingElement || document.documentElement;
     if (!scroller) return false;
-    // Tolerate a pixel of rounding so subpixel layouts do not look scrollable.
     return horizontal ? scroller.scrollWidth > window.innerWidth + 1
                       : scroller.scrollHeight > window.innerHeight + 1;
   }
@@ -68,14 +58,11 @@
   window.addEventListener('keydown', function(event) {
     if (!SCROLL_KEYS.has(event.key)) return;
     if (event.defaultPrevented) return;
-    // Alt and Meta turn arrows into browser history navigation, and Ctrl is
-    // reserved for shortcuts, so none of them are scroll intent.
     if (event.altKey || event.metaKey || event.ctrlKey) return;
 
     const target = event.target;
     if (isTextEntryTarget(target)) return;
 
-    // Anything that can still absorb the scroll gets to keep it.
     const horizontal = HORIZONTAL_KEYS.has(event.key);
     if (rootCanScroll(horizontal)) return;
     if (hasScrollableAncestor(target, horizontal)) return;
@@ -83,23 +70,17 @@
     event.preventDefault();
   }, {capture: true, passive: false});
 })();</script><script data-bard-client-injected="true">(function() {
-  // Ensure this script is executed only once
   if (window.firebaseAuthBridgeScriptLoaded) {
     return;
   }
   window.firebaseAuthBridgeScriptLoaded = true;
 
   let nextTokenPromiseId = 0;
-
-  // Stores { resolve, reject } for ongoing token requests
   const pendingTokenPromises = {};
 
-  // Listen for messages from the Host Application
   window.addEventListener('message', function(event) {
-
     const messageData = event.data;
-
-  if (messageData && messageData.type === 'RESOLVE_NEW_FIREBASE_TOKEN') {
+    if (messageData && messageData.type === 'RESOLVE_NEW_FIREBASE_TOKEN') {
       const { success, token, error, promiseId } = messageData ?? {};
       if (pendingTokenPromises[promiseId]) {
         if (success) {
@@ -112,7 +93,6 @@
     }
   });
 
-  // Expose a function for the Generated App to request a new Firebase token
   window.requestNewFirebaseToken = function() {
     const currentPromiseId = nextTokenPromiseId++;
     const promise = new Promise((resolve, reject) => {
@@ -140,7 +120,7 @@ if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
     try {
       Object.defineProperty(navigator.mediaDevices.__proto__, 'getUserMedia', {
         get: function() {
-          return undefined; // Or throw an error
+          return undefined;
         },
         configurable: false
       });
@@ -156,7 +136,7 @@ if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
 
   function requestMediaPermissions(constraints) {
     const mediaPromiseId = nextMediaPromiseId++;
-    const promise = new Promise((resolve, reject) => {
+    const promise = new Promise((resolve) => {
       pendingMediaResolvers[mediaPromiseId] = (granted) => {
         delete pendingMediaResolvers[mediaPromiseId];
         resolve(granted);
@@ -198,7 +178,7 @@ if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
 
   interceptGetUserMedia();
 
-  const observer = new MutationObserver(function(mutationsList, observer) {
+  const observer = new MutationObserver(function(mutationsList) {
     for (const mutation of mutationsList) {
       if (mutation.type === 'reconfigured' && mutation.name === 'getUserMedia' && mutation.object === navigator.mediaDevices) {
         interceptGetUserMedia();
@@ -231,7 +211,7 @@ if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
             originalStart();
           } else {
             const errorEvent = new SpeechRecognitionErrorEvent('error');
-            errorEvent.error = 'not-allowed'; // This is the standard error for permission denial.
+            errorEvent.error = 'not-allowed';
             recognizer.dispatchEvent(errorEvent);
           }
         });
@@ -265,11 +245,7 @@ if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
   });
 
 })();</script><script ws-interception-config="{&quot;parentOrigin&quot;:&quot;https://gemini.google.com&quot;,&quot;proxiedDomains&quot;:[]}" data-bard-client-injected="true">(function(){'use strict';var u=typeof Object.defineProperties=="function"?Object.defineProperty:function(b,d,e){if(b==Array.prototype||b==Object.prototype)return b;b[d]=e.value;return b};function v(b){b=["object"==typeof globalThis&&globalThis,b,"object"==typeof window&&window,"object"==typeof self&&self,"object"==typeof global&&global];for(var d=0;d<b.length;++d){var e=b[d];if(e&&e.Math==Math)return e}throw Error("Cannot find global object");}var w=v(this);
-function y(b,d){if(d)a:{var e=w;b=b.split(".");for(var h=0;h<b.length-1;h++){var k=b[h];if(!(k in e))break a;e=e[k]}b=b[b.length-1];h=e[b];d=d(h);d!=h&&d!=null&&u(e,b,{configurable:!0,writable:!0,value:d})}}function z(b){function d(h){return b.next(h)}function e(h){return b.throw(h)}return new Promise(function(h,k){function m(n){n.done?h(n.value):Promise.resolve(n.value).then(d,e).then(m,k)}m(b.next())})}y("globalThis",function(b){return b||w});/*
-
- Copyright The Closure Library Authors.
- SPDX-License-Identifier: Apache-2.0
-*/
+function y(b,d){if(d)a:{var e=w;b=b.split(".");for(var h=0;h<b.length-1;h++){var k=b[h];if(!(k in e))break a;e=e[k]}b=b[b.length-1];h=e[b];d=d(h);d!=h&&d!=null&&u(e,b,{configurable:!0,writable:!0,value:d})}}function z(b){function d(h){return b.next(h)}function e(h){return b.throw(h)}return new Promise(function(h,k){function m(n){n.done?h(n.value):Promise.resolve(n.value).then(d,e).then(m,k)}m(b.next())})}y("globalThis",function(b){return b||w});
 function A(b,d){function e(){}e.prototype=d.prototype;b.i=d.prototype;b.prototype=new e;b.prototype.constructor=b;b.h=function(h,k,m){for(var n=Array(arguments.length-2),p=2;p<arguments.length;p++)n[p-2]=arguments[p];return d.prototype[k].apply(h,n)}};function B(b,d,e="*"){function h(a){if(typeof a==="string")return F.encode(a).buffer;if(a instanceof ArrayBuffer)return a.slice(0);if(ArrayBuffer.isView(a))return a.buffer.slice(a.byteOffset,a.byteOffset+a.byteLength);throw Error("Invalid data type");}function k(a){a=h(a);var f={type:"send",data:new Uint8Array(a)},g;(g=r)==null||g.postMessage(f,[a])}function m(){if(!r)throw Error("Data port not captured yet.");r.onmessage=a=>{if(a.data.type==="message"){a=new MessageEvent("message",{data:G.decode(a.data.data)});
 let f;(f=c.onmessage)==null||f.call(c,a);c.dispatchEvent(a)}}}function n(){if(!t)throw Error("Control port not captured yet.");t.onmessage=a=>{switch(a.data.type){case "open":l=1;var f=new Event("open"),g;(g=c.onopen)==null||g.call(c,f);c.dispatchEvent(f);q.forEach(H=>{k(H)});q=[];break;case "close":g=a.data;l=3;g=new CloseEvent("close",{code:g.code,reason:g.reason,wasClean:g.wasClean});(f=c.onclose)==null||f.call(c,g);c.dispatchEvent(g);break;case "error":l=3;f=new Event("error");let x;(x=c.onerror)==
 null||x.call(c,f);c.dispatchEvent(f)}}}function p(a){return z(function*(){var f=new MessageChannel;t=f.port1;var g=new MessageChannel;r=g.port1;n();m();window.parent.postMessage({type:"websocket_open",portOrdering:["control","data"],url:b,protocols:a||[],connectionId:I},e,[f.port2,g.port2])}())}var c=Reflect.construct(EventTarget,[],new.target);c.CONNECTING=0;c.OPEN=1;c.CLOSING=2;c.CLOSED=3;c.url=b;c.binaryType="arraybuffer";c.protocol="";c.extensions="";var l=0,t=null,r=null,q=[],F=new TextEncoder,
@@ -280,7 +256,6 @@ G=new TextDecoder;c.onopen=null;c.onmessage=null;c.onclose=null;c.onerror=null;O
 url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMException(`WebSocket connection to '${e}' is not allowed in Canvas.`,"SecurityError");},{CONNECTING:0,OPEN:1,CLOSING:2,CLOSED:3}),Object.defineProperty(window,"WebSocket",{value:d,writable:!1,configurable:!1})})({proxiedDomains:E.proxiedDomains||[],parentOrigin:E.parentOrigin});}).call(this);
 </script><script data-bard-client-injected="true">((function(modelInformation) {
   const originalFetch = window.fetch;
-  // TODO: b/421908508 - Move these out of the script and match all generative AI model calls.
   let googleLlmBaseApiUrls = [
     'https://generativelanguage.googleapis.com/v1beta/models/' + modelInformation.textModelName + ':streamGenerateContent',
     'https://generativelanguage.googleapis.com/v1beta/models/' + modelInformation.textModelName + ':generateContent',
@@ -375,7 +350,6 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
       effectiveOptions.headers = new Headers();
     }
 
-
     if (typeof actualUrl === 'string' && googleLlmBaseApiUrls.some((url) => actualUrl.startsWith(url))) {
       let apiKeyIsNull = true;
 
@@ -383,16 +357,13 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
       const modelNameMatch = actualUrl.match(regex);
       const modelName = modelNameMatch ? modelNameMatch[1] : 'unspecified';
 
-
       try {
-        const urlObject = new URL(actualUrl);  // Use URL object for robust parsing
+        const urlObject = new URL(actualUrl);
         const apiKeyParam = urlObject.searchParams.get('key');
         if (apiKeyParam) {
           apiKeyIsNull = false;
         }
-      } catch (e) {
-        // Continue checks even if URL parsing fails
-      }
+      } catch (e) {}
 
       if (apiKeyIsNull && effectiveOptions.headers) {
         const h = new Headers(effectiveOptions.headers);
@@ -410,9 +381,7 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
             apiKeyIsNull = false;
             return originalFetch.apply(window, fetchCallArgs);
           }
-        } catch (e) {
-          // Ignore JSON parsing errors
-        }
+        } catch (e) {}
       }
 
       if(apiKeyIsNull) {
@@ -506,9 +475,7 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
       if (document.querySelector('[popover]:popover-open')) {
         return true;
       }
-    } catch (e) {
-      // Ignore engines that do not support :popover-open.
-    }
+    } catch (e) {}
     return false;
   }
 
@@ -593,17 +560,13 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
     let decodedId = rawId;
     try {
       decodedId = decodeURIComponent(rawId);
-    } catch (e) {
-      // Ignore URI malformed errors.
-    }
+    } catch (e) {}
 
-    // 1. Direct ID match (raw and decoded).
     let target = document.getElementById(rawId) || document.getElementById(decodedId);
     if (target) {
       return target;
     }
 
-    // 2. Name attribute match (<a name="...">).
     try {
       if (typeof CSS !== 'undefined' && CSS.escape) {
         target =
@@ -615,14 +578,11 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
           return namedElements[0];
         }
       }
-    } catch (e) {
-      // Ignore querySelector syntax errors.
-    }
+    } catch (e) {}
     if (target) {
       return target;
     }
 
-    // 3. Match heading text by slug (for Markdown TOCs where headings lack explicit IDs).
     const targetSlug = normalizeSlug(decodedId);
     if (targetSlug) {
       for (const heading of document.querySelectorAll('h1, h2, h3, h4, h5, h6')) {
@@ -651,7 +611,6 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
       return;
     }
 
-    // Check if the link is an in-page hash / anchor link.
     if (href.startsWith('#')) {
       event.preventDefault();
       const targetElement = findTargetElement(href);
@@ -661,7 +620,6 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
       return;
     }
 
-    // Check if the URL has the same origin/pathname but with a hash.
     try {
       const url = new URL(anchor.href, window.location.href);
       if (
@@ -676,13 +634,8 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
         }
         return;
       }
-    } catch (e) {
-      // Fall through if URL parsing fails.
-    }
+    } catch (e) {}
 
-    // For all external or full navigation links, prevent iframe-level navigation
-    // (which breaks in AGSA WebView or sandboxed iframes) and ensure they open
-    // safely in a new tab/window.
     if (anchor.target !== '_blank') {
       event.preventDefault();
       window.open(anchor.href, '_blank', 'noopener,noreferrer');
@@ -693,11 +646,6 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
   const originalConsoleLog = console.log;
   const originalConsoleError = console.error;
 
-    /**
-   * Normalizes an error event or a promise rejection reason into a structured error object.
-   * @param {*} errorEventOrReason The error object or reason.
-   * @return {object} Structured error data { message, name, stack }.
-   */
   function getErrorObject(errorEventOrReason) {
     if (errorEventOrReason instanceof Error) {
       return {
@@ -706,7 +654,6 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
         stack: errorEventOrReason.stack,
       };
     }
-    // Fallback for non-Error objects.
     try {
       return {
         message: JSON.stringify(errorEventOrReason),
@@ -722,12 +669,6 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
     }
   }
 
-  /**
-   * Converts an array of arguments (from log/error) into a single string.
-   * Handles Error objects specially to include their message and stack.
-   * @param {Array<*>} args - Arguments passed to console methods.
-   * @return {string} A string representation of the arguments.
-   */
   function stringifyArgs(args) {
     return args
       .map((arg) => {
@@ -758,7 +699,6 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
     let errorData;
     if (args.length > 0 && args[0] instanceof Error) {
       const err = args[0];
-      // If the first arg is an Error, capture its details.
       errorData = {
         type: 'error',
         source: 'CONSOLE_ERROR',
@@ -767,7 +707,6 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
         timestamp: new Date().toISOString(),
       };
     } else {
-      // If not an Error object, treat all args as a general error message.
       errorData = {
         type: 'error',
         source: 'CONSOLE_ERROR',
@@ -781,7 +720,6 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
     originalConsoleError.apply(console, args);
   };
 
-  // Listen for global unhandled synchronous errors.
   window.addEventListener('error', function(event) {
     const errorDetails = event.error ? getErrorObject(event.error) : {
       message: event.message,
@@ -801,7 +739,6 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
     }, '*');
   });
 
-  // Listen for unhandled promise rejections (asynchronous errors).
   window.addEventListener('unhandledrejection', function(event) {
     const errorDetails = getErrorObject(event.reason);
 
@@ -829,7 +766,7 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
     :root {
       --bubble-alpha: 0.56;
     }
-    * {
+- {
       box-sizing: border-box;
       -webkit-tap-highlight-color: transparent;
     }
@@ -849,7 +786,6 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
     .thin-scroll::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.16); border-radius: 999px; }
     .thin-scroll::-webkit-scrollbar-track { background: transparent; }
 
-    /* Zero-blur crisp bubbles for 4K wallpaper visibility */
     .chat-bubble-ai {
       background-color: rgba(14, 14, 24, var(--bubble-alpha));
       border: 1px solid rgba(255, 255, 255, 0.14);
@@ -910,7 +846,7 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
       padding-bottom: max(0.65rem, env(safe-area-inset-bottom));
     }
   </style>
-<style>*, ::before, ::after{--tw-border-spacing-x:0;--tw-border-spacing-y:0;--tw-translate-x:0;--tw-translate-y:0;--tw-rotate:0;--tw-skew-x:0;--tw-skew-y:0;--tw-scale-x:1;--tw-scale-y:1;--tw-pan-x: ;--tw-pan-y: ;--tw-pinch-zoom: ;--tw-scroll-snap-strictness:proximity;--tw-gradient-from-position: ;--tw-gradient-via-position: ;--tw-gradient-to-position: ;--tw-ordinal: ;--tw-slashed-zero: ;--tw-numeric-figure: ;--tw-numeric-spacing: ;--tw-numeric-fraction: ;--tw-ring-inset: ;--tw-ring-offset-width:0px;--tw-ring-offset-color:#fff;--tw-ring-color:rgb(59 130 246 / 0.5);--tw-ring-offset-shadow:0 0 #0000;--tw-ring-shadow:0 0 #0000;--tw-shadow:0 0 #0000;--tw-shadow-colored:0 0 #0000;--tw-blur: ;--tw-brightness: ;--tw-contrast: ;--tw-grayscale: ;--tw-hue-rotate: ;--tw-invert: ;--tw-saturate: ;--tw-sepia: ;--tw-drop-shadow: ;--tw-backdrop-blur: ;--tw-backdrop-brightness: ;--tw-backdrop-contrast: ;--tw-backdrop-grayscale: ;--tw-backdrop-hue-rotate: ;--tw-backdrop-invert: ;--tw-backdrop-opacity: ;--tw-backdrop-saturate: ;--tw-backdrop-sepia: ;--tw-contain-size: ;--tw-contain-layout: ;--tw-contain-paint: ;--tw-contain-style: }::backdrop{--tw-border-spacing-x:0;--tw-border-spacing-y:0;--tw-translate-x:0;--tw-translate-y:0;--tw-rotate:0;--tw-skew-x:0;--tw-skew-y:0;--tw-scale-x:1;--tw-scale-y:1;--tw-pan-x: ;--tw-pan-y: ;--tw-pinch-zoom: ;--tw-scroll-snap-strictness:proximity;--tw-gradient-from-position: ;--tw-gradient-via-position: ;--tw-gradient-to-position: ;--tw-ordinal: ;--tw-slashed-zero: ;--tw-numeric-figure: ;--tw-numeric-spacing: ;--tw-numeric-fraction: ;--tw-ring-inset: ;--tw-ring-offset-width:0px;--tw-ring-offset-color:#fff;--tw-ring-color:rgb(59 130 246 / 0.5);--tw-ring-offset-shadow:0 0 #0000;--tw-ring-shadow:0 0 #0000;--tw-shadow:0 0 #0000;--tw-shadow-colored:0 0 #0000;--tw-blur: ;--tw-brightness: ;--tw-contrast: ;--tw-grayscale: ;--tw-hue-rotate: ;--tw-invert: ;--tw-saturate: ;--tw-sepia: ;--tw-drop-shadow: ;--tw-backdrop-blur: ;--tw-backdrop-brightness: ;--tw-backdrop-contrast: ;--tw-backdrop-grayscale: ;--tw-backdrop-hue-rotate: ;--tw-backdrop-invert: ;--tw-backdrop-opacity: ;--tw-backdrop-saturate: ;--tw-backdrop-sepia: ;--tw-contain-size: ;--tw-contain-layout: ;--tw-contain-paint: ;--tw-contain-style: }/* ! tailwindcss v3.4.17 | MIT License | https://tailwindcss.com */*,::after,::before{box-sizing:border-box;border-width:0;border-style:solid;border-color:#e5e7eb}::after,::before{--tw-content:''}:host,html{line-height:1.5;-webkit-text-size-adjust:100%;-moz-tab-size:4;tab-size:4;font-family:ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji";font-feature-settings:normal;font-variation-settings:normal;-webkit-tap-highlight-color:transparent}body{margin:0;line-height:inherit}hr{height:0;color:inherit;border-top-width:1px}abbr:where([title]){-webkit-text-decoration:underline dotted;text-decoration:underline dotted}h1,h2,h3,h4,h5,h6{font-size:inherit;font-weight:inherit}a{color:inherit;text-decoration:inherit}b,strong{font-weight:bolder}code,kbd,pre,samp{font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;font-feature-settings:normal;font-variation-settings:normal;font-size:1em}small{font-size:80%}sub,sup{font-size:75%;line-height:0;position:relative;vertical-align:baseline}sub{bottom:-.25em}sup{top:-.5em}table{text-indent:0;border-color:inherit;border-collapse:collapse}button,input,optgroup,select,textarea{font-family:inherit;font-feature-settings:inherit;font-variation-settings:inherit;font-size:100%;font-weight:inherit;line-height:inherit;letter-spacing:inherit;color:inherit;margin:0;padding:0}button,select{text-transform:none}button,input:where([type=button]),input:where([type=reset]),input:where([type=submit]){-webkit-appearance:button;background-color:transparent;background-image:none}:-moz-focusring{outline:auto}:-moz-ui-invalid{box-shadow:none}progress{vertical-align:baseline}::-webkit-inner-spin-button,::-webkit-outer-spin-button{height:auto}[type=search]{-webkit-appearance:textfield;outline-offset:-2px}::-webkit-search-decoration{-webkit-appearance:none}::-webkit-file-upload-button{-webkit-appearance:button;font:inherit}summary{display:list-item}blockquote,dd,dl,figure,h1,h2,h3,h4,h5,h6,hr,p,pre{margin:0}fieldset{margin:0;padding:0}legend{padding:0}menu,ol,ul{list-style:none;margin:0;padding:0}dialog{padding:0}textarea{resize:vertical}input::placeholder,textarea::placeholder{opacity:1;color:#9ca3af}[role=button],button{cursor:pointer}:disabled{cursor:default}audio,canvas,embed,iframe,img,object,svg,video{display:block;vertical-align:middle}img,video{max-width:100%;height:auto}[hidden]:where(:not([hidden=until-found])){display:none}.pointer-events-none{pointer-events:none}.fixed{position:fixed}.absolute{position:absolute}.relative{position:relative}.inset-0{inset:0px}.inset-x-0{left:0px;right:0px}.left-1\/2{left:50%}.right-0{right:0px}.right-2{right:0.5rem}.right-4{right:1rem}.top-0\.5{top:0.125rem}.top-10{top:2.5rem}.top-4{top:1rem}.bottom-0{bottom:0px}.left-2{left:0.5rem}.left-3{left:0.75rem}.top-1\/2{top:50%}.top-2{top:0.5rem}.z-10{z-index:10}.z-30{z-index:30}.z-40{z-index:40}.z-50{z-index:50}.z-\[60\]{z-index:60}.my-auto{margin-top:auto;margin-bottom:auto}.mx-auto{margin-left:auto;margin-right:auto}.mt-0\.5{margin-top:0.125rem}.mt-1{margin-top:0.25rem}.mt-1\.5{margin-top:0.375rem}.line-clamp-2{overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}.flex{display:flex}.grid{display:grid}.hidden{display:none}.aspect-\[3\/4\]{aspect-ratio:3/4}.h-10{height:2.5rem}.h-11{height:2.75rem}.h-16{height:4rem}.h-5{height:1.25rem}.h-6{height:1.5rem}.h-8{height:2rem}.h-9{height:2.25rem}.h-\[100dvh\]{height:100dvh}.h-7{height:1.75rem}.h-full{height:100%}.max-h-28{max-height:7rem}.max-h-40{max-height:10rem}.max-h-\[90dvh\]{max-height:90dvh}.max-h-\[92dvh\]{max-height:92dvh}.w-10{width:2.5rem}.w-11{width:2.75rem}.w-16{width:4rem}.w-5{width:1.25rem}.w-6{width:1.5rem}.w-64{width:16rem}.w-8{width:2rem}.w-9{width:2.25rem}.w-\[92\%\]{width:92%}.w-full{width:100%}.w-7{width:1.75rem}.min-w-0{min-width:0px}.max-w-\[78px\]{max-width:78px}.max-w-full{max-width:100%}.max-w-lg{max-width:32rem}.max-w-md{max-width:28rem}.max-w-sm{max-width:24rem}.max-w-6xl{max-width:72rem}.flex-1{flex:1 1 0%}.shrink-0{flex-shrink:0}.-translate-x-1\/2{--tw-translate-x:-50%;transform:translate(var(--tw-translate-x), var(--tw-translate-y)) rotate(var(--tw-rotate)) skewX(var(--tw-skew-x)) skewY(var(--tw-skew-y)) scaleX(var(--tw-scale-x)) scaleY(var(--tw-scale-y))}.-translate-y-1\/2{--tw-translate-y:-50%;transform:translate(var(--tw-translate-x), var(--tw-translate-y)) rotate(var(--tw-rotate)) skewX(var(--tw-skew-x)) skewY(var(--tw-skew-y)) scaleX(var(--tw-scale-x)) scaleY(var(--tw-scale-y))}.cursor-pointer{cursor:pointer}.select-none{-webkit-user-select:none;user-select:none}.select-text{-webkit-user-select:text;user-select:text}.resize-none{resize:none}.grid-cols-5{grid-template-columns:repeat(5, minmax(0, 1fr))}.grid-cols-2{grid-template-columns:repeat(2, minmax(0, 1fr))}.flex-col{flex-direction:column}.flex-wrap{flex-wrap:wrap}.items-end{align-items:flex-end}.items-center{align-items:center}.justify-center{justify-content:center}.justify-between{justify-content:space-between}.gap-0\.5{gap:0.125rem}.gap-1\.5{gap:0.375rem}.gap-2{gap:0.5rem}.gap-2\.5{gap:0.625rem}.gap-3{gap:0.75rem}.gap-1{gap:0.25rem}.space-y-1\.5 > :not([hidden]) ~ :not([hidden]){--tw-space-y-reverse:0;margin-top:calc(0.375rem * calc(1 - var(--tw-space-y-reverse)));margin-bottom:calc(0.375rem * var(--tw-space-y-reverse))}.space-y-2 > :not([hidden]) ~ :not([hidden]){--tw-space-y-reverse:0;margin-top:calc(0.5rem * calc(1 - var(--tw-space-y-reverse)));margin-bottom:calc(0.5rem * var(--tw-space-y-reverse))}.space-y-2\.5 > :not([hidden]) ~ :not([hidden]){--tw-space-y-reverse:0;margin-top:calc(0.625rem * calc(1 - var(--tw-space-y-reverse)));margin-bottom:calc(0.625rem * var(--tw-space-y-reverse))}.space-y-3 > :not([hidden]) ~ :not([hidden]){--tw-space-y-reverse:0;margin-top:calc(0.75rem * calc(1 - var(--tw-space-y-reverse)));margin-bottom:calc(0.75rem * var(--tw-space-y-reverse))}.space-y-5 > :not([hidden]) ~ :not([hidden]){--tw-space-y-reverse:0;margin-top:calc(1.25rem * calc(1 - var(--tw-space-y-reverse)));margin-bottom:calc(1.25rem * var(--tw-space-y-reverse))}.space-y-4 > :not([hidden]) ~ :not([hidden]){--tw-space-y-reverse:0;margin-top:calc(1rem * calc(1 - var(--tw-space-y-reverse)));margin-bottom:calc(1rem * var(--tw-space-y-reverse))}.overflow-hidden{overflow:hidden}.overflow-x-auto{overflow-x:auto}.overflow-y-auto{overflow-y:auto}.truncate{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.rounded-2xl{border-radius:1rem}.rounded-3xl{border-radius:1.5rem}.rounded-full{border-radius:9999px}.rounded-xl{border-radius:0.75rem}.border{border-width:1px}.border-b{border-bottom-width:1px}.border-r{border-right-width:1px}.border-t{border-top-width:1px}.border-fuchsia-400\/35{border-color:rgb(232 121 249 / 0.35)}.border-violet-400\/40{border-color:rgb(167 139 250 / 0.4)}.border-white\/10{border-color:rgb(255 255 255 / 0.1)}.border-white\/15{border-color:rgb(255 255 255 / 0.15)}.border-white\/25{border-color:rgb(255 255 255 / 0.25)}.border-violet-400{--tw-border-opacity:1;border-color:rgb(167 139 250 / var(--tw-border-opacity, 1))}.border-white\/20{border-color:rgb(255 255 255 / 0.2)}.bg-\[\#05050a\]{--tw-bg-opacity:1;background-color:rgb(5 5 10 / var(--tw-bg-opacity, 1))}.bg-\[\#07070d\]\/95{background-color:rgb(7 7 13 / 0.95)}.bg-\[\#0e0e19\]\/95{background-color:rgb(14 14 25 / 0.95)}.bg-\[\#11111e\]{--tw-bg-opacity:1;background-color:rgb(17 17 30 / var(--tw-bg-opacity, 1))}.bg-\[\#121220\]{--tw-bg-opacity:1;background-color:rgb(18 18 32 / var(--tw-bg-opacity, 1))}.bg-\[\#131322\]{--tw-bg-opacity:1;background-color:rgb(19 19 34 / var(--tw-bg-opacity, 1))}.bg-black\/40{background-color:rgb(0 0 0 / 0.4)}.bg-black\/50{background-color:rgb(0 0 0 / 0.5)}.bg-black\/55{background-color:rgb(0 0 0 / 0.55)}.bg-black\/65{background-color:rgb(0 0 0 / 0.65)}.bg-black\/70{background-color:rgb(0 0 0 / 0.7)}.bg-black\/75{background-color:rgb(0 0 0 / 0.75)}.bg-black\/95{background-color:rgb(0 0 0 / 0.95)}.bg-emerald-500\/20{background-color:rgb(16 185 129 / 0.2)}.bg-fuchsia-500\/25{background-color:rgb(217 70 239 / 0.25)}.bg-violet-600{--tw-bg-opacity:1;background-color:rgb(124 58 237 / var(--tw-bg-opacity, 1))}.bg-violet-600\/80{background-color:rgb(124 58 237 / 0.8)}.bg-white{--tw-bg-opacity:1;background-color:rgb(255 255 255 / var(--tw-bg-opacity, 1))}.bg-white\/15{background-color:rgb(255 255 255 / 0.15)}.bg-white\/\[0\.04\]{background-color:rgb(255 255 255 / 0.04)}.bg-white\/\[0\.06\]{background-color:rgb(255 255 255 / 0.06)}.bg-white\/\[0\.07\]{background-color:rgb(255 255 255 / 0.07)}.bg-\[\#07070f\]{--tw-bg-opacity:1;background-color:rgb(7 7 15 / var(--tw-bg-opacity, 1))}.bg-\[\#121222\]{--tw-bg-opacity:1;background-color:rgb(18 18 34 / var(--tw-bg-opacity, 1))}.bg-white\/\[0\.05\]{background-color:rgb(255 255 255 / 0.05)}.bg-white\/\[0\.08\]{background-color:rgb(255 255 255 / 0.08)}.bg-gradient-to-br{background-image:linear-gradient(to bottom right, var(--tw-gradient-stops))}.bg-gradient-to-r{background-image:linear-gradient(to right, var(--tw-gradient-stops))}.bg-gradient-to-t{background-image:linear-gradient(to top, var(--tw-gradient-stops))}.from-violet-500{--tw-gradient-from:#8b5cf6 var(--tw-gradient-from-position);--tw-gradient-to:rgb(139 92 246 / 0) var(--tw-gradient-to-position);--tw-gradient-stops:var(--tw-gradient-from), var(--tw-gradient-to)}.from-violet-600{--tw-gradient-from:#7c3aed var(--tw-gradient-from-position);--tw-gradient-to:rgb(124 58 237 / 0) var(--tw-gradient-to-position);--tw-gradient-stops:var(--tw-gradient-from), var(--tw-gradient-to)}.from-black\/95{--tw-gradient-from:rgb(0 0 0 / 0.95) var(--tw-gradient-from-position);--tw-gradient-to:rgb(0 0 0 / 0) var(--tw-gradient-to-position);--tw-gradient-stops:var(--tw-gradient-from), var(--tw-gradient-to)}.via-fuchsia-500{--tw-gradient-to:rgb(217 70 239 / 0)  var(--tw-gradient-to-position);--tw-gradient-stops:var(--tw-gradient-from), #d946ef var(--tw-gradient-via-position), var(--tw-gradient-to)}.via-black\/75{--tw-gradient-to:rgb(0 0 0 / 0)  var(--tw-gradient-to-position);--tw-gradient-stops:var(--tw-gradient-from), rgb(0 0 0 / 0.75) var(--tw-gradient-via-position), var(--tw-gradient-to)}.to-cyan-400{--tw-gradient-to:#22d3ee var(--tw-gradient-to-position)}.to-fuchsia-600{--tw-gradient-to:#c026d3 var(--tw-gradient-to-position)}.to-transparent{--tw-gradient-to:transparent var(--tw-gradient-to-position)}.bg-contain{background-size:contain}.bg-center{background-position:center}.bg-no-repeat{background-repeat:no-repeat}.object-contain{object-fit:contain}.object-cover{object-fit:cover}.p-2{padding:0.5rem}.p-3{padding:0.75rem}.p-3\.5{padding:0.875rem}.p-4{padding:1rem}.p-6{padding:1.5rem}.p-2\.5{padding:0.625rem}.px-1{padding-left:0.25rem;padding-right:0.25rem}.px-1\.5{padding-left:0.375rem;padding-right:0.375rem}.px-2{padding-left:0.5rem;padding-right:0.5rem}.px-2\.5{padding-left:0.625rem;padding-right:0.625rem}.px-3{padding-left:0.75rem;padding-right:0.75rem}.px-3\.5{padding-left:0.875rem;padding-right:0.875rem}.px-4{padding-left:1rem;padding-right:1rem}.py-0\.5{padding-top:0.125rem;padding-bottom:0.125rem}.py-1{padding-top:0.25rem;padding-bottom:0.25rem}.py-1\.5{padding-top:0.375rem;padding-bottom:0.375rem}.py-2{padding-top:0.5rem;padding-bottom:0.5rem}.py-2\.5{padding-top:0.625rem;padding-bottom:0.625rem}.py-3\.5{padding-top:0.875rem;padding-bottom:0.875rem}.py-4{padding-top:1rem;padding-bottom:1rem}.pb-0\.5{padding-bottom:0.125rem}.pl-1\.5{padding-left:0.375rem}.pr-2\.5{padding-right:0.625rem}.pt-1{padding-top:0.25rem}.pt-1\.5{padding-top:0.375rem}.pt-2{padding-top:0.5rem}.pt-3{padding-top:0.75rem}.pb-1{padding-bottom:0.25rem}.pb-8{padding-bottom:2rem}.pl-9{padding-left:2.25rem}.pr-3{padding-right:0.75rem}.text-left{text-align:left}.text-center{text-align:center}.text-2xl{font-size:1.5rem;line-height:2rem}.text-\[10px\]{font-size:10px}.text-\[11px\]{font-size:11px}.text-\[9px\]{font-size:9px}.text-base{font-size:1rem;line-height:1.5rem}.text-lg{font-size:1.125rem;line-height:1.75rem}.text-sm{font-size:0.875rem;line-height:1.25rem}.text-xs{font-size:0.75rem;line-height:1rem}.text-xl{font-size:1.25rem;line-height:1.75rem}.font-black{font-weight:900}.font-bold{font-weight:700}.font-extrabold{font-weight:800}.font-semibold{font-weight:600}.uppercase{text-transform:uppercase}.leading-none{line-height:1}.leading-snug{line-height:1.375}.tracking-tight{letter-spacing:-0.025em}.tracking-wider{letter-spacing:0.05em}.text-amber-200{--tw-text-opacity:1;color:rgb(253 230 138 / var(--tw-text-opacity, 1))}.text-cyan-200{--tw-text-opacity:1;color:rgb(165 243 252 / var(--tw-text-opacity, 1))}.text-cyan-300{--tw-text-opacity:1;color:rgb(103 232 249 / var(--tw-text-opacity, 1))}.text-emerald-200{--tw-text-opacity:1;color:rgb(167 243 208 / var(--tw-text-opacity, 1))}.text-emerald-300{--tw-text-opacity:1;color:rgb(110 231 183 / var(--tw-text-opacity, 1))}.text-emerald-400{--tw-text-opacity:1;color:rgb(52 211 153 / var(--tw-text-opacity, 1))}.text-fuchsia-200{--tw-text-opacity:1;color:rgb(245 208 254 / var(--tw-text-opacity, 1))}.text-fuchsia-300{--tw-text-opacity:1;color:rgb(240 171 252 / var(--tw-text-opacity, 1))}.text-gray-300{--tw-text-opacity:1;color:rgb(209 213 219 / var(--tw-text-opacity, 1))}.text-gray-400{--tw-text-opacity:1;color:rgb(156 163 175 / var(--tw-text-opacity, 1))}.text-gray-900{--tw-text-opacity:1;color:rgb(17 24 39 / var(--tw-text-opacity, 1))}.text-purple-200{--tw-text-opacity:1;color:rgb(233 213 255 / var(--tw-text-opacity, 1))}.text-violet-200{--tw-text-opacity:1;color:rgb(221 214 254 / var(--tw-text-opacity, 1))}.text-violet-300{--tw-text-opacity:1;color:rgb(196 181 253 / var(--tw-text-opacity, 1))}.text-white{--tw-text-opacity:1;color:rgb(255 255 255 / var(--tw-text-opacity, 1))}.text-gray-100{--tw-text-opacity:1;color:rgb(243 244 246 / var(--tw-text-opacity, 1))}.placeholder-gray-400::placeholder{--tw-placeholder-opacity:1;color:rgb(156 163 175 / var(--tw-placeholder-opacity, 1))}.placeholder-gray-500::placeholder{--tw-placeholder-opacity:1;color:rgb(107 114 128 / var(--tw-placeholder-opacity, 1))}.shadow-2xl{--tw-shadow:0 25px 50px -12px rgb(0 0 0 / 0.25);--tw-shadow-colored:0 25px 50px -12px var(--tw-shadow-color);box-shadow:var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow)}.shadow-lg{--tw-shadow:0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1);--tw-shadow-colored:0 10px 15px -3px var(--tw-shadow-color), 0 4px 6px -4px var(--tw-shadow-color);box-shadow:var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow)}.shadow-md{--tw-shadow:0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);--tw-shadow-colored:0 4px 6px -1px var(--tw-shadow-color), 0 2px 4px -2px var(--tw-shadow-color);box-shadow:var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow)}.shadow-xl{--tw-shadow:0 20px 25px -5px rgb(0 0 0 / 0.1), 0 8px 10px -6px rgb(0 0 0 / 0.1);--tw-shadow-colored:0 20px 25px -5px var(--tw-shadow-color), 0 8px 10px -6px var(--tw-shadow-color);box-shadow:var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow)}.shadow{--tw-shadow:0 1px 3px 0 rgb(0 0 0 / 0.1), 0 1px 2px -1px rgb(0 0 0 / 0.1);--tw-shadow-colored:0 1px 3px 0 var(--tw-shadow-color), 0 1px 2px -1px var(--tw-shadow-color);box-shadow:var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow)}.shadow-violet-500\/30{--tw-shadow-color:rgb(139 92 246 / 0.3);--tw-shadow:var(--tw-shadow-colored)}.transition{transition-property:color, background-color, border-color, fill, stroke, opacity, box-shadow, transform, filter, -webkit-text-decoration-color, -webkit-backdrop-filter;transition-property:color, background-color, border-color, text-decoration-color, fill, stroke, opacity, box-shadow, transform, filter, backdrop-filter;transition-property:color, background-color, border-color, text-decoration-color, fill, stroke, opacity, box-shadow, transform, filter, backdrop-filter, -webkit-text-decoration-color, -webkit-backdrop-filter;transition-timing-function:cubic-bezier(0.4, 0, 0.2, 1);transition-duration:150ms}.hover\:bg-black\/75:hover{background-color:rgb(0 0 0 / 0.75)}.hover\:bg-gray-100:hover{--tw-bg-opacity:1;background-color:rgb(243 244 246 / var(--tw-bg-opacity, 1))}.hover\:bg-violet-500:hover{--tw-bg-opacity:1;background-color:rgb(139 92 246 / var(--tw-bg-opacity, 1))}.hover\:bg-white\/10:hover{background-color:rgb(255 255 255 / 0.1)}.hover\:bg-white\/15:hover{background-color:rgb(255 255 255 / 0.15)}.hover\:bg-white\/25:hover{background-color:rgb(255 255 255 / 0.25)}.hover\:bg-white\/5:hover{background-color:rgb(255 255 255 / 0.05)}.hover\:bg-white\/\[0\.08\]:hover{background-color:rgb(255 255 255 / 0.08)}.hover\:bg-cyan-600:hover{--tw-bg-opacity:1;background-color:rgb(8 145 178 / var(--tw-bg-opacity, 1))}.hover\:bg-rose-600\/80:hover{background-color:rgb(225 29 72 / 0.8)}.hover\:from-violet-500:hover{--tw-gradient-from:#8b5cf6 var(--tw-gradient-from-position);--tw-gradient-to:rgb(139 92 246 / 0) var(--tw-gradient-to-position);--tw-gradient-stops:var(--tw-gradient-from), var(--tw-gradient-to)}.hover\:to-fuchsia-500:hover{--tw-gradient-to:#d946ef var(--tw-gradient-to-position)}.focus\:border-violet-400:focus{--tw-border-opacity:1;border-color:rgb(167 139 250 / var(--tw-border-opacity, 1))}.focus\:outline-none:focus{outline:2px solid transparent;outline-offset:2px}.active\:scale-95:active{--tw-scale-x:.95;--tw-scale-y:.95;transform:translate(var(--tw-translate-x), var(--tw-translate-y)) rotate(var(--tw-rotate)) skewX(var(--tw-skew-x)) skewY(var(--tw-skew-y)) scaleX(var(--tw-scale-x)) scaleY(var(--tw-scale-y))}.active\:scale-\[0\.99\]:active{--tw-scale-x:0.99;--tw-scale-y:0.99;transform:translate(var(--tw-translate-x), var(--tw-translate-y)) rotate(var(--tw-rotate)) skewX(var(--tw-skew-x)) skewY(var(--tw-skew-y)) scaleX(var(--tw-scale-x)) scaleY(var(--tw-scale-y))}@media (min-width: 640px){.sm\:w-56{width:14rem}.sm\:grid-cols-3{grid-template-columns:repeat(3, minmax(0, 1fr))}.sm\:flex-row{flex-direction:row}.sm\:items-center{align-items:center}}@media (min-width: 768px){.md\:flex{display:flex}.md\:hidden{display:none}.md\:w-64{width:16rem}.md\:flex-row{flex-direction:row}.md\:p-6{padding:1.5rem}.md\:px-4{padding-left:1rem;padding-right:1rem}.md\:px-6{padding-left:1.5rem;padding-right:1.5rem}.md\:text-2xl{font-size:1.5rem;line-height:2rem}}@media (min-width: 1024px){.lg\:grid-cols-4{grid-template-columns:repeat(4, minmax(0, 1fr))}}@media (min-width: 1280px){.xl\:grid-cols-5{grid-template-columns:repeat(5, minmax(0, 1fr))}}</style></head>
+<style>*, ::before, ::after{--tw-border-spacing-x:0;--tw-border-spacing-y:0;--tw-translate-x:0;--tw-translate-y:0;--tw-rotate:0;--tw-skew-x:0;--tw-skew-y:0;--tw-scale-x:1;--tw-scale-y:1;--tw-pan-x: ;--tw-pan-y: ;--tw-pinch-zoom: ;--tw-scroll-snap-strictness:proximity;--tw-gradient-from-position: ;--tw-gradient-via-position: ;--tw-gradient-to-position: ;--tw-ordinal: ;--tw-slashed-zero: ;--tw-numeric-figure: ;--tw-numeric-spacing: ;--tw-numeric-fraction: ;--tw-ring-inset: ;--tw-ring-offset-width:0px;--tw-ring-offset-color:#fff;--tw-ring-color:rgb(59 130 246 / 0.5);--tw-ring-offset-shadow:0 0 #0000;--tw-ring-shadow:0 0 #0000;--tw-shadow:0 0 #0000;--tw-shadow-colored:0 0 #0000;--tw-blur: ;--tw-brightness: ;--tw-contrast: ;--tw-grayscale: ;--tw-hue-rotate: ;--tw-invert: ;--tw-saturate: ;--tw-sepia: ;--tw-drop-shadow: ;--tw-backdrop-blur: ;--tw-backdrop-brightness: ;--tw-backdrop-contrast: ;--tw-backdrop-grayscale: ;--tw-backdrop-hue-rotate: ;--tw-backdrop-invert: ;--tw-backdrop-opacity: ;--tw-backdrop-saturate: ;--tw-backdrop-sepia: ;--tw-contain-size: ;--tw-contain-layout: ;--tw-contain-paint: ;--tw-contain-style: }::backdrop{--tw-border-spacing-x:0;--tw-border-spacing-y:0;--tw-translate-x:0;--tw-translate-y:0;--tw-rotate:0;--tw-skew-x:0;--tw-skew-y:0;--tw-scale-x:1;--tw-scale-y:1;--tw-pan-x: ;--tw-pan-y: ;--tw-pinch-zoom: ;--tw-scroll-snap-strictness:proximity;--tw-gradient-from-position: ;--tw-gradient-via-position: ;--tw-gradient-to-position: ;--tw-ordinal: ;--tw-slashed-zero: ;--tw-numeric-figure: ;--tw-numeric-spacing: ;--tw-numeric-fraction: ;--tw-ring-inset: ;--tw-ring-offset-width:0px;--tw-ring-offset-color:#fff;--tw-ring-color:rgb(59 130 246 / 0.5);--tw-ring-offset-shadow:0 0 #0000;--tw-ring-shadow:0 0 #0000;--tw-shadow:0 0 #0000;--tw-shadow-colored:0 0 #0000;--tw-blur: ;--tw-brightness: ;--tw-contrast: ;--tw-grayscale: ;--tw-hue-rotate: ;--tw-invert: ;--tw-saturate: ;--tw-sepia: ;--tw-drop-shadow: ;--tw-backdrop-blur: ;--tw-backdrop-brightness: ;--tw-backdrop-contrast: ;--tw-backdrop-grayscale: ;--tw-backdrop-hue-rotate: ;--tw-backdrop-invert: ;--tw-backdrop-opacity: ;--tw-backdrop-saturate: ;--tw-backdrop-sepia: ;--tw-contain-size: ;--tw-contain-layout: ;--tw-contain-paint: ;--tw-contain-style: }*,::after,::before{box-sizing:border-box;border-width:0;border-style:solid;border-color:#e5e7eb}::after,::before{--tw-content:''}:host,html{line-height:1.5;-webkit-text-size-adjust:100%;-moz-tab-size:4;tab-size:4;font-family:ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji";font-feature-settings:normal;font-variation-settings:normal;-webkit-tap-highlight-color:transparent}body{margin:0;line-height:inherit}hr{height:0;color:inherit;border-top-width:1px}abbr:where([title]){-webkit-text-decoration:underline dotted;text-decoration:underline dotted}h1,h2,h3,h4,h5,h6{font-size:inherit;font-weight:inherit}a{color:inherit;text-decoration:inherit}b,strong{font-weight:bolder}code,kbd,pre,samp{font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;font-feature-settings:normal;font-variation-settings:normal;font-size:1em}small{font-size:80%}sub,sup{font-size:75%;line-height:0;position:relative;vertical-align:baseline}sup{top:-.5em}sub{bottom:-.25em}table{text-indent:0;border-color:inherit;border-collapse:collapse}button,input,optgroup,select,textarea{font-family:inherit;font-feature-settings:inherit;font-variation-settings:inherit;font-size:100%;font-weight:inherit;line-height:inherit;letter-spacing:inherit;color:inherit;margin:0;padding:0}button,select{text-transform:none}button,input:where([type=button]),input:where([type=reset]),input:where([type=submit]){-webkit-appearance:button;background-color:transparent;background-image:none}:-moz-focusring{outline:auto}:-moz-ui-invalid{box-shadow:none}progress{vertical-align:baseline}::-webkit-inner-spin-button,::-webkit-outer-spin-button{height:auto}[type=search]{-webkit-appearance:textfield;outline-offset:-2px}::-webkit-search-decoration{-webkit-appearance:none}::-webkit-file-upload-button{-webkit-appearance:button;font:inherit}summary{display:list-item}blockquote,dd,dl,figure,h1,h2,h3,h4,h5,h6,hr,p,pre{margin:0}fieldset{margin:0;padding:0}legend{padding:0}menu,ol,ul{list-style:none;margin:0;padding:0}dialog{padding:0}textarea{resize:vertical}input::placeholder,textarea::placeholder{opacity:1;color:#9ca3af}[role=button],button{cursor:pointer}:disabled{cursor:default}audio,canvas,embed,iframe,img,object,svg,video{display:block;vertical-align:middle}img,video{max-width:100%;height:auto}[hidden]:where(:not([hidden=until-found])){display:none}.pointer-events-none{pointer-events:none}.fixed{position:fixed}.absolute{position:absolute}.relative{position:relative}.inset-0{inset:0px}.inset-x-0{left:0px;right:0px}.left-1\/2{left:50%}.right-0{right:0px}.right-2{right:0.5rem}.right-4{right:1rem}.top-0\.5{top:0.125rem}.top-10{top:2.5rem}.top-4{top:1rem}.bottom-0{bottom:0px}.left-2{left:0.5rem}.left-3{left:0.75rem}.top-1\/2{top:50%}.top-2{top:0.5rem}.z-10{z-index:10}.z-30{z-index:30}.z-40{z-index:40}.z-50{z-index:50}.z-\[60\]{z-index:60}.my-auto{margin-top:auto;margin-bottom:auto}.mx-auto{margin-left:auto;margin-right:auto}.mt-0\.5{margin-top:0.125rem}.mt-1{margin-top:0.25rem}.mt-1\.5{margin-top:0.375rem}.line-clamp-2{overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}.flex{display:flex}.grid{display:grid}.hidden{display:none}.aspect-\[3\/4\]{aspect-ratio:3/4}.h-10{height:2.5rem}.h-11{height:2.75rem}.h-16{height:4rem}.h-5{height:1.25rem}.h-6{height:1.5rem}.h-8{height:2rem}.h-9{height:2.25rem}.h-\[100dvh\]{height:100dvh}.h-7{height:1.75rem}.h-full{height:100%}.max-h-28{max-height:7rem}.max-h-40{max-height:10rem}.max-h-\[90dvh\]{max-height:90dvh}.max-h-\[92dvh\]{max-height:92dvh}.w-10{width:2.5rem}.w-11{width:2.75rem}.w-16{width:4rem}.w-5{width:1.25rem}.w-6{width:1.5rem}.w-64{width:16rem}.w-8{width:2rem}.w-9{width:2.25rem}.w-\[92\%\]{width:92%}.w-full{width:100%}.w-7{width:1.75rem}.min-w-0{min-width:0px}.max-w-\[78px\]{max-width:78px}.max-w-full{max-width:100%}.max-w-lg{max-width:32rem}.max-w-md{max-width:28rem}.max-w-sm{max-width:24rem}.max-w-6xl{max-width:72rem}.flex-1{flex:1 1 0%}.shrink-0{flex-shrink:0}.-translate-x-1\/2{--tw-translate-x:-50%;transform:translate(var(--tw-translate-x), var(--tw-translate-y)) rotate(var(--tw-rotate)) skewX(var(--tw-skew-x)) skewY(var(--tw-skew-y)) scaleX(var(--tw-scale-x)) scaleY(var(--tw-scale-y))}.-translate-y-1\/2{--tw-translate-y:-50%;transform:translate(var(--tw-translate-x), var(--tw-translate-y)) rotate(var(--tw-rotate)) skewX(var(--tw-skew-x)) skewY(var(--tw-skew-y)) scaleX(var(--tw-scale-x)) scaleY(var(--tw-scale-y))}.cursor-pointer{cursor:pointer}.select-none{-webkit-user-select:none;user-select:none}.select-text{-webkit-user-select:text;user-select:text}.resize-none{resize:none}.grid-cols-5{grid-template-columns:repeat(5, minmax(0, 1fr))}.grid-cols-2{grid-template-columns:repeat(2, minmax(0, 1fr))}.flex-col{flex-direction:column}.flex-wrap{flex-wrap:wrap}.items-end{align-items:flex-end}.items-center{align-items:center}.justify-center{justify-content:center}.justify-between{justify-content:space-between}.gap-0\.5{gap:0.125rem}.gap-1\.5{gap:0.375rem}.gap-2{gap:0.5rem}.gap-2\.5{gap:0.625rem}.gap-3{gap:0.75rem}.gap-1{gap:0.25rem}.space-y-1\.5 > :not([hidden]) ~ :not([hidden]){--tw-space-y-reverse:0;margin-top:calc(0.375rem * calc(1 - var(--tw-space-y-reverse)));margin-bottom:calc(0.375rem * var(--tw-space-y-reverse))}.space-y-2 > :not([hidden]) ~ :not([hidden]){--tw-space-y-reverse:0;margin-top:calc(0.5rem * calc(1 - var(--tw-space-y-reverse)));margin-bottom:calc(0.5rem * var(--tw-space-y-reverse))}.space-y-2\.5 > :not([hidden]) ~ :not([hidden]){--tw-space-y-reverse:0;margin-top:calc(0.625rem * calc(1 - var(--tw-space-y-reverse)));margin-bottom:calc(0.625rem * var(--tw-space-y-reverse))}.space-y-3 > :not([hidden]) ~ :not([hidden]){--tw-space-y-reverse:0;margin-top:calc(0.75rem * calc(1 - var(--tw-space-y-reverse)));margin-bottom:calc(0.75rem * var(--tw-space-y-reverse))}.space-y-5 > :not([hidden]) ~ :not([hidden]){--tw-space-y-reverse:0;margin-top:calc(1.25rem * calc(1 - var(--tw-space-y-reverse)));margin-bottom:calc(1.25rem * var(--tw-space-y-reverse))}.space-y-4 > :not([hidden]) ~ :not([hidden]){--tw-space-y-reverse:0;margin-top:calc(1rem * calc(1 - var(--tw-space-y-reverse)));margin-bottom:calc(1rem * var(--tw-space-y-reverse))}.overflow-hidden{overflow:hidden}.overflow-x-auto{overflow-x:auto}.overflow-y-auto{overflow-y:auto}.truncate{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.rounded-2xl{border-radius:1rem}.rounded-3xl{border-radius:1.5rem}.rounded-full{border-radius:9999px}.rounded-xl{border-radius:0.75rem}.border{border-width:1px}.border-b{border-bottom-width:1px}.border-r{border-right-width:1px}.border-t{border-top-width:1px}.border-fuchsia-400\/35{border-color:rgb(232 121 249 / 0.35)}.border-violet-400\/40{border-color:rgb(167 139 250 / 0.4)}.border-white\/10{border-color:rgb(255 255 255 / 0.1)}.border-white\/15{border-color:rgb(255 255 255 / 0.15)}.border-white\/25{border-color:rgb(255 255 255 / 0.25)}.border-violet-400{--tw-border-opacity:1;border-color:rgb(167 139 250 / var(--tw-border-opacity, 1))}.border-white\/20{border-color:rgb(255 255 255 / 0.2)}.bg-\[\#05050a\]{--tw-bg-opacity:1;background-color:rgb(5 5 10 / var(--tw-bg-opacity, 1))}.bg-\[\#07070d\]\/95{background-color:rgb(7 7 13 / 0.95)}.bg-\[\#0e0e19\]\/95{background-color:rgb(14 14 25 / 0.95)}.bg-\[\#11111e\]{--tw-bg-opacity:1;background-color:rgb(17 17 30 / var(--tw-bg-opacity, 1))}.bg-\[\#121220\]{--tw-bg-opacity:1;background-color:rgb(18 18 32 / var(--tw-bg-opacity, 1))}.bg-\[\#131322\]{--tw-bg-opacity:1;background-color:rgb(19 19 34 / var(--tw-bg-opacity, 1))}.bg-black\/40{background-color:rgb(0 0 0 / 0.4)}.bg-black\/50{background-color:rgb(0 0 0 / 0.5)}.bg-black\/55{background-color:rgb(0 0 0 / 0.55)}.bg-black\/65{background-color:rgb(0 0 0 / 0.65)}.bg-black\/70{background-color:rgb(0 0 0 / 0.7)}.bg-black\/75{background-color:rgb(0 0 0 / 0.75)}.bg-black\/95{background-color:rgb(0 0 0 / 0.95)}.bg-emerald-500\/20{background-color:rgb(16 185 129 / 0.2)}.bg-fuchsia-500\/25{background-color:rgb(217 70 239 / 0.25)}.bg-violet-600{--tw-bg-opacity:1;background-color:rgb(124 58 237 / var(--tw-bg-opacity, 1))}.bg-violet-600\/80{background-color:rgb(124 58 237 / 0.8)}.bg-white{--tw-bg-opacity:1;background-color:rgb(255 255 255 / var(--tw-bg-opacity, 1))}.bg-white\/15{background-color:rgb(255 255 255 / 0.15)}.bg-white\/\[0\.04\]{background-color:rgb(255 255 255 / 0.04)}.bg-white\/\[0\.06\]{background-color:rgb(255 255 255 / 0.06)}.bg-white\/\[0\.07\]{background-color:rgb(255 255 255 / 0.07)}.bg-\[\#07070f\]{--tw-bg-opacity:1;background-color:rgb(7 7 15 / var(--tw-bg-opacity, 1))}.bg-\[\#121222\]{--tw-bg-opacity:1;background-color:rgb(18 18 34 / var(--tw-bg-opacity, 1))}.bg-white\/\[0\.05\]{background-color:rgb(255 255 255 / 0.05)}.bg-white\/\[0\.08\]{background-color:rgb(255 255 255 / 0.08)}.bg-gradient-to-br{background-image:linear-gradient(to bottom right, var(--tw-gradient-stops))}.bg-gradient-to-r{background-image:linear-gradient(to right, var(--tw-gradient-stops))}.bg-gradient-to-t{background-image:linear-gradient(to top, var(--tw-gradient-stops))}.from-violet-500{--tw-gradient-from:#8b5cf6 var(--tw-gradient-from-position);--tw-gradient-to:rgb(139 92 246 / 0) var(--tw-gradient-to-position);--tw-gradient-stops:var(--tw-gradient-from), var(--tw-gradient-to)}.from-violet-600{--tw-gradient-from:#7c3aed var(--tw-gradient-from-position);--tw-gradient-to:rgb(124 58 237 / 0) var(--tw-gradient-to-position);--tw-gradient-stops:var(--tw-gradient-from), var(--tw-gradient-to)}.from-black\/95{--tw-gradient-from:rgb(0 0 0 / 0.95) var(--tw-gradient-from-position);--tw-gradient-to:rgb(0 0 0 / 0) var(--tw-gradient-to-position);--tw-gradient-stops:var(--tw-gradient-from), var(--tw-gradient-to)}.via-fuchsia-500{--tw-gradient-to:rgb(217 70 239 / 0)  var(--tw-gradient-to-position);--tw-gradient-stops:var(--tw-gradient-from), #d946ef var(--tw-gradient-via-position), var(--tw-gradient-to)}.via-black\/75{--tw-gradient-to:rgb(0 0 0 / 0)  var(--tw-gradient-to-position);--tw-gradient-stops:var(--tw-gradient-from), rgb(0 0 0 / 0.75) var(--tw-gradient-via-position), var(--tw-gradient-to)}.to-cyan-400{--tw-gradient-to:#22d3ee var(--tw-gradient-to-position)}.to-fuchsia-600{--tw-gradient-to:#c026d3 var(--tw-gradient-to-position)}.to-transparent{--tw-gradient-to:transparent var(--tw-gradient-to-position)}.bg-contain{background-size:contain}.bg-center{background-position:center}.bg-no-repeat{background-repeat:no-repeat}.object-contain{object-fit:contain}.object-cover{object-fit:cover}.p-2{padding:0.5rem}.p-3{padding:0.75rem}.p-3\.5{padding:0.875rem}.p-4{padding:1rem}.p-6{padding:1.5rem}.p-2\.5{padding:0.625rem}.px-1{padding-left:0.25rem;padding-right:0.25rem}.px-1\.5{padding-left:0.375rem;padding-right:0.375rem}.px-2{padding-left:0.5rem;padding-right:0.5rem}.px-2\.5{padding-left:0.625rem;padding-right:0.625rem}.px-3{padding-left:0.75rem;padding-right:0.75rem}.px-3\.5{padding-left:0.875rem;padding-right:0.875rem}.px-4{padding-left:1rem;padding-right:1rem}.py-0\.5{padding-top:0.125rem;padding-bottom:0.125rem}.py-1{padding-top:0.25rem;padding-bottom:0.25rem}.py-1\.5{padding-top:0.375rem;padding-bottom:0.375rem}.py-2{padding-top:0.5rem;padding-bottom:0.5rem}.py-2\.5{padding-top:0.625rem;padding-bottom:0.625rem}.py-3\.5{padding-top:0.875rem;padding-bottom:0.875rem}.py-4{padding-top:1rem;padding-bottom:1rem}.pb-0\.5{padding-bottom:0.125rem}.pl-1\.5{padding-left:0.375rem}.pr-2\.5{padding-right:0.625rem}.pt-1{padding-top:0.25rem}.pt-1\.5{padding-top:0.375rem}.pt-2{padding-top:0.5rem}.pt-3{padding-top:0.75rem}.pb-1{padding-bottom:0.25rem}.pb-8{padding-bottom:2rem}.pl-9{padding-left:2.25rem}.pr-3{padding-right:0.75rem}.text-left{text-align:left}.text-center{text-align:center}.text-2xl{font-size:1.5rem;line-height:2rem}.text-\[10px\]{font-size:10px}.text-\[11px\]{font-size:11px}.text-\[9px\]{font-size:9px}.text-base{font-size:1rem;line-height:1.5rem}.text-lg{font-size:1.125rem;line-height:1.75rem}.text-sm{font-size:0.875rem;line-height:1.25rem}.text-xs{font-size:0.75rem;line-height:1rem}.text-xl{font-size:1.25rem;line-height:1.75rem}.font-black{font-weight:900}.font-bold{font-weight:700}.font-extrabold{font-weight:800}.font-semibold{font-weight:600}.uppercase{text-transform:uppercase}.leading-none{line-height:1}.leading-snug{line-height:1.375}.tracking-tight{letter-spacing:-0.025em}.tracking-wider{letter-spacing:0.05em}.text-amber-200{--tw-text-opacity:1;color:rgb(253 230 138 / var(--tw-text-opacity, 1))}.text-cyan-200{--tw-text-opacity:1;color:rgb(165 243 252 / var(--tw-text-opacity, 1))}.text-cyan-300{--tw-text-opacity:1;color:rgb(103 232 249 / var(--tw-text-opacity, 1))}.text-emerald-200{--tw-text-opacity:1;color:rgb(167 243 208 / var(--tw-text-opacity, 1))}.text-emerald-300{--tw-text-opacity:1;color:rgb(110 231 183 / var(--tw-text-opacity, 1))}.text-emerald-400{--tw-text-opacity:1;color:rgb(52 211 153 / var(--tw-text-opacity, 1))}.text-fuchsia-200{--tw-text-opacity:1;color:rgb(245 208 254 / var(--tw-text-opacity, 1))}.text-fuchsia-300{--tw-text-opacity:1;color:rgb(240 171 252 / var(--tw-text-opacity, 1))}.text-gray-300{--tw-text-opacity:1;color:rgb(209 213 219 / var(--tw-text-opacity, 1))}.text-gray-400{--tw-text-opacity:1;color:rgb(156 163 175 / var(--tw-text-opacity, 1))}.text-gray-900{--tw-text-opacity:1;color:rgb(17 24 39 / var(--tw-text-opacity, 1))}.text-purple-200{--tw-text-opacity:1;color:rgb(233 213 255 / var(--tw-text-opacity, 1))}.text-violet-200{--tw-text-opacity:1;color:rgb(221 214 254 / var(--tw-text-opacity, 1))}.text-violet-300{--tw-text-opacity:1;color:rgb(196 181 253 / var(--tw-text-opacity, 1))}.text-white{--tw-text-opacity:1;color:rgb(255 255 255 / var(--tw-text-opacity, 1))}.text-gray-100{--tw-text-opacity:1;color:rgb(243 244 246 / var(--tw-text-opacity, 1))}.placeholder-gray-400::placeholder{--tw-placeholder-opacity:1;color:rgb(156 163 175 / var(--tw-placeholder-opacity, 1))}.placeholder-gray-500::placeholder{--tw-placeholder-opacity:1;color:rgb(107 114 128 / var(--tw-placeholder-opacity, 1))}.shadow-2xl{--tw-shadow:0 25px 50px -12px rgb(0 0 0 / 0.25);--tw-shadow-colored:0 25px 50px -12px var(--tw-shadow-color);box-shadow:var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow)}.shadow-lg{--tw-shadow:0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1);--tw-shadow-colored:0 10px 15px -3px var(--tw-shadow-color), 0 4px 6px -4px var(--tw-shadow-color);box-shadow:var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow)}.shadow-md{--tw-shadow:0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);--tw-shadow-colored:0 4px 6px -1px var(--tw-shadow-color), 0 2px 4px -2px var(--tw-shadow-color);box-shadow:var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow)}.shadow-xl{--tw-shadow:0 20px 25px -5px rgb(0 0 0 / 0.1), 0 8px 10px -6px rgb(0 0 0 / 0.1);--tw-shadow-colored:0 20px 25px -5px var(--tw-shadow-color), 0 8px 10px -6px var(--tw-shadow-color);box-shadow:var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow)}.shadow{--tw-shadow:0 1px 3px 0 rgb(0 0 0 / 0.1), 0 1px 2px -1px rgb(0 0 0 / 0.1);--tw-shadow-colored:0 1px 3px 0 var(--tw-shadow-color), 0 1px 2px -1px var(--tw-shadow-color);box-shadow:var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow)}.shadow-violet-500\/30{--tw-shadow-color:rgb(139 92 246 / 0.3);--tw-shadow:var(--tw-shadow-colored)}.transition{transition-property:color, background-color, border-color, fill, stroke, opacity, box-shadow, transform, filter, -webkit-text-decoration-color, -webkit-backdrop-filter;transition-property:color, background-color, border-color, text-decoration-color, fill, stroke, opacity, box-shadow, transform, filter, backdrop-filter;transition-property:color, background-color, border-color, text-decoration-color, fill, stroke, opacity, box-shadow, transform, filter, backdrop-filter, -webkit-text-decoration-color, -webkit-backdrop-filter;transition-timing-function:cubic-bezier(0.4, 0, 0.2, 1);transition-duration:150ms}.hover\:bg-black\/75:hover{background-color:rgb(0 0 0 / 0.75)}.hover\:bg-gray-100:hover{--tw-bg-opacity:1;background-color:rgb(243 244 246 / var(--tw-bg-opacity, 1))}.hover\:bg-violet-500:hover{--tw-bg-opacity:1;background-color:rgb(139 92 246 / var(--tw-bg-opacity, 1))}.hover\:bg-white\/10:hover{background-color:rgb(255 255 255 / 0.1)}.hover\:bg-white\/15:hover{background-color:rgb(255 255 255 / 0.15)}.hover\:bg-white\/25:hover{background-color:rgb(255 255 255 / 0.25)}.hover\:bg-white\/5:hover{background-color:rgb(255 255 255 / 0.05)}.hover\:bg-white\/\[0\.08\]:hover{background-color:rgb(255 255 255 / 0.08)}.hover\:bg-cyan-600:hover{--tw-bg-opacity:1;background-color:rgb(8 145 178 / var(--tw-bg-opacity, 1))}.hover\:bg-rose-600\/80:hover{background-color:rgb(225 29 72 / 0.8)}.hover\:from-violet-500:hover{--tw-gradient-from:#8b5cf6 var(--tw-gradient-from-position);--tw-gradient-to:rgb(139 92 246 / 0) var(--tw-gradient-to-position);--tw-gradient-stops:var(--tw-gradient-from), var(--tw-gradient-to)}.hover\:to-fuchsia-500:hover{--tw-gradient-to:#d946ef var(--tw-gradient-to-position)}.focus\:border-violet-400:focus{--tw-border-opacity:1;border-color:rgb(167 139 250 / var(--tw-border-opacity, 1))}.focus\:outline-none:focus{outline:2px solid transparent;outline-offset:2px}.active\:scale-95:active{--tw-scale-x:.95;--tw-scale-y:.95;transform:translate(var(--tw-translate-x), var(--tw-translate-y)) rotate(var(--tw-rotate)) skewX(var(--tw-skew-x)) skewY(var(--tw-skew-y)) scaleX(var(--tw-scale-x)) scaleY(var(--tw-scale-y))}.active\:scale-\[0\.99\]:active{--tw-scale-x:0.99;--tw-scale-y:0.99;transform:translate(var(--tw-translate-x), var(--tw-translate-y)) rotate(var(--tw-rotate)) skewX(var(--tw-skew-x)) skewY(var(--tw-skew-y)) scaleX(var(--tw-scale-x)) scaleY(var(--tw-scale-y))}@media (min-width: 640px){.sm\:w-56{width:14rem}.sm\:grid-cols-3{grid-template-columns:repeat(3, minmax(0, 1fr))}.sm\:flex-row{flex-direction:row}.sm\:items-center{align-items:center}}@media (min-width: 768px){.md\:flex{display:flex}.md\:hidden{display:none}.md\:w-64{width:16rem}.md\:flex-row{flex-direction:row}.md\:p-6{padding:1.5rem}.md\:px-4{padding-left:1rem;padding-right:1rem}.md\:px-6{padding-left:1.5rem;padding-right:1.5rem}.md\:text-2xl{font-size:1.5rem;line-height:2rem}}@media (min-width: 1024px){.lg\:grid-cols-4{grid-template-columns:repeat(4, minmax(0, 1fr))}}@media (min-width: 1280px){.xl\:grid-cols-5{grid-template-columns:repeat(5, minmax(0, 1fr))}}</style></head>
 <body class="overflow-hidden select-none">
 
   <!-- ==================== 1. GOOGLE ACCOUNT AUTH GATE ==================== -->
@@ -926,7 +862,6 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
         </div>
       </div>
 
-      <!-- Primary Google OAuth Button -->
       <button id="btn-google-oauth" type="button" class="w-full py-3.5 px-4 rounded-2xl bg-white hover:bg-gray-100 active:scale-[0.99] text-gray-900 font-bold text-sm flex items-center justify-center gap-3 shadow-lg transition">
         <svg class="w-5 h-5 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
           <path fill="#4285F4" d="M23.49 12.27c0-.79-.07-1.54-.2-2.27H12v4.51h6.47c-.29 1.48-1.14 2.73-2.4 3.58v3h3.86c2.26-2.09 3.56-5.17 3.56-8.82z"></path>
@@ -937,13 +872,11 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
         <span>Google ile Oturum Aç</span>
       </button>
 
-      <!-- Saved Google Accounts Chooser -->
       <div id="saved-accounts-wrap" class="hidden space-y-2">
         <div class="text-[11px] font-bold uppercase tracking-wider text-gray-400">Kayıtlı Google Hesapların</div>
         <div id="saved-accounts-list" class="space-y-2 max-h-40 overflow-y-auto thin-scroll"></div>
       </div>
 
-      <!-- Smooth Inline Google Account Entry -->
       <div id="google-chooser-panel" class="space-y-3 rounded-2xl bg-white/[0.04] border border-white/10 p-4">
         <div class="flex items-center justify-between">
           <span class="text-xs font-bold text-violet-300">Google Hesabınla Devam Et</span>
@@ -1052,247 +985,13 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
             </div>
           </div>
 
-          <!-- Category Pills -->
           <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1">
             <button data-cat="Tümü" type="button" class="cat-pill shrink-0 px-3 py-1.5 rounded-full text-xs font-bold border transition bg-violet-600 border-violet-400 text-white shadow">Tümü</button><button data-cat="❤️ Favoriler" type="button" class="cat-pill shrink-0 px-3 py-1.5 rounded-full text-xs font-bold border transition bg-white/[0.05] border-white/10 text-gray-300 hover:bg-white/10">❤️ Favoriler</button><button data-cat="🌐 Topluluk" type="button" class="cat-pill shrink-0 px-3 py-1.5 rounded-full text-xs font-bold border transition bg-white/[0.05] border-white/10 text-gray-300 hover:bg-white/10">🌐 Topluluk</button><button data-cat="Romantik" type="button" class="cat-pill shrink-0 px-3 py-1.5 rounded-full text-xs font-bold border transition bg-white/[0.05] border-white/10 text-gray-300 hover:bg-white/10">Romantik</button><button data-cat="Günlük Yaşam" type="button" class="cat-pill shrink-0 px-3 py-1.5 rounded-full text-xs font-bold border transition bg-white/[0.05] border-white/10 text-gray-300 hover:bg-white/10">Günlük Yaşam</button><button data-cat="Rol Yapma" type="button" class="cat-pill shrink-0 px-3 py-1.5 rounded-full text-xs font-bold border transition bg-white/[0.05] border-white/10 text-gray-300 hover:bg-white/10">Rol Yapma</button><button data-cat="Fantastik" type="button" class="cat-pill shrink-0 px-3 py-1.5 rounded-full text-xs font-bold border transition bg-white/[0.05] border-white/10 text-gray-300 hover:bg-white/10">Fantastik</button><button data-cat="Siberpunk" type="button" class="cat-pill shrink-0 px-3 py-1.5 rounded-full text-xs font-bold border transition bg-white/[0.05] border-white/10 text-gray-300 hover:bg-white/10">Siberpunk</button><button data-cat="Gizem" type="button" class="cat-pill shrink-0 px-3 py-1.5 rounded-full text-xs font-bold border transition bg-white/[0.05] border-white/10 text-gray-300 hover:bg-white/10">Gizem</button><button data-cat="Anime" type="button" class="cat-pill shrink-0 px-3 py-1.5 rounded-full text-xs font-bold border transition bg-white/[0.05] border-white/10 text-gray-300 hover:bg-white/10">Anime</button><button data-cat="Bilim Kurgu" type="button" class="cat-pill shrink-0 px-3 py-1.5 rounded-full text-xs font-bold border transition bg-white/[0.05] border-white/10 text-gray-300 hover:bg-white/10">Bilim Kurgu</button>
           </div>
 
-          <!-- Character Grid -->
-          
-            <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-3">
-              
-                  <div data-char-id="char_aylin" class="char-card group relative rounded-2xl overflow-hidden bg-[#121222] border border-white/10 flex flex-col cursor-pointer">
-                    <div class="relative aspect-[3/4] bg-[#07070f] overflow-hidden">
-                      <img src="data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20400%20600%22%3E%0A%20%20%20%20%20%20%20%20%3Cdefs%3E%0A%20%20%20%20%20%20%20%20%20%20%3ClinearGradient%20id%3D%22bg%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%220%22%20y2%3D%221%22%3E%0A%20%20%20%20%20%20%20%20%20%20%20%20%3Cstop%20offset%3D%220%25%22%20stop-color%3D%22%232e1437%22%2F%3E%0A%20%20%20%20%20%20%20%20%20%20%20%20%3Cstop%20offset%3D%22100%25%22%20stop-color%3D%22%235c2448%22%2F%3E%0A%20%20%20%20%20%20%20%20%20%20%3C%2FlinearGradient%3E%0A%20%20%20%20%20%20%20%20%20%20%3CradialGradient%20id%3D%22gl%22%20cx%3D%2250%25%22%20cy%3D%2232%25%22%20r%3D%2255%25%22%3E%0A%20%20%20%20%20%20%20%20%20%20%20%20%3Cstop%20offset%3D%220%25%22%20stop-color%3D%22%23f472b6%22%20stop-opacity%3D%220.45%22%2F%3E%0A%20%20%20%20%20%20%20%20%20%20%20%20%3Cstop%20offset%3D%22100%25%22%20stop-color%3D%22%23f472b6%22%20stop-opacity%3D%220%22%2F%3E%0A%20%20%20%20%20%20%20%20%20%20%3C%2FradialGradient%3E%0A%20%20%20%20%20%20%20%20%3C%2Fdefs%3E%0A%20%20%20%20%20%20%20%20%3Crect%20width%3D%22400%22%20height%3D%22600%22%20fill%3D%22url(%23bg)%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Crect%20width%3D%22400%22%20height%3D%22600%22%20fill%3D%22url(%23gl)%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Ccircle%20cx%3D%2270%22%20cy%3D%22110%22%20r%3D%2224%22%20fill%3D%22%23f472b6%22%20opacity%3D%220.22%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Ccircle%20cx%3D%22335%22%20cy%3D%22160%22%20r%3D%2236%22%20fill%3D%22%23f472b6%22%20opacity%3D%220.18%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Ccircle%20cx%3D%22310%22%20cy%3D%2295%22%20r%3D%2210%22%20fill%3D%22%23ffffff%22%20opacity%3D%220.35%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Cpath%20d%3D%22M98%20165%20Q82%20320%20105%20465%20L295%20465%20Q318%20320%20302%20165%20Z%22%20fill%3D%22%234a2518%22%20%2F%3E%3Cellipse%20cx%3D%22200%22%20cy%3D%22180%22%20rx%3D%2298%22%20ry%3D%22102%22%20fill%3D%22%234a2518%22%20%2F%3E%0A%20%20%20%20%20%20%20%20%3Cpath%20d%3D%22M174%20265%20L226%20265%20L234%20345%20L166%20345%20Z%22%20fill%3D%22%23fde2d2%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Cpath%20d%3D%22M75%20600%20Q92%20385%20162%20342%20Q200%20362%20238%20342%20Q308%20385%20325%20600%20Z%22%20fill%3D%22%23f5e6d8%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Cpath%20d%3D%22M156%20348%20Q200%20398%20244%20348%20L228%20425%20L200%20405%20L172%20425%20Z%22%20fill%3D%22%23f472b6%22%20opacity%3D%220.88%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Cellipse%20cx%3D%22200%22%20cy%3D%22212%22%20rx%3D%2268%22%20ry%3D%2276%22%20fill%3D%22%23fde2d2%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Cellipse%20cx%3D%22164%22%20cy%3D%22232%22%20rx%3D%2214%22%20ry%3D%227%22%20fill%3D%22%23fb7185%22%20opacity%3D%220.28%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Cellipse%20cx%3D%22236%22%20cy%3D%22232%22%20rx%3D%2214%22%20ry%3D%227%22%20fill%3D%22%23fb7185%22%20opacity%3D%220.28%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Cellipse%20cx%3D%22171%22%20cy%3D%22212%22%20rx%3D%2213%22%20ry%3D%2215%22%20fill%3D%22%23ffffff%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Cellipse%20cx%3D%22229%22%20cy%3D%22212%22%20rx%3D%2213%22%20ry%3D%2215%22%20fill%3D%22%23ffffff%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Ccircle%20cx%3D%22172%22%20cy%3D%22214%22%20r%3D%229.5%22%20fill%3D%22%2310b981%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Ccircle%20cx%3D%22228%22%20cy%3D%22214%22%20r%3D%229.5%22%20fill%3D%22%2310b981%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Ccircle%20cx%3D%22172%22%20cy%3D%22215%22%20r%3D%224.5%22%20fill%3D%22%230f172a%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Ccircle%20cx%3D%22228%22%20cy%3D%22215%22%20r%3D%224.5%22%20fill%3D%22%230f172a%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Ccircle%20cx%3D%22168%22%20cy%3D%22209%22%20r%3D%223.2%22%20fill%3D%22%23ffffff%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Ccircle%20cx%3D%22224%22%20cy%3D%22209%22%20r%3D%223.2%22%20fill%3D%22%23ffffff%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Cpath%20d%3D%22M154%20198%20Q171%20190%20186%20198%22%20stroke%3D%22%231e1b2e%22%20stroke-width%3D%223.2%22%20fill%3D%22none%22%20stroke-linecap%3D%22round%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Cpath%20d%3D%22M214%20198%20Q229%20190%20246%20198%22%20stroke%3D%22%231e1b2e%22%20stroke-width%3D%223.2%22%20fill%3D%22none%22%20stroke-linecap%3D%22round%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Cpath%20d%3D%22M197%20229%20L200%20234%20L203%20229%22%20stroke%3D%22%23d49a89%22%20stroke-width%3D%221.8%22%20fill%3D%22none%22%20stroke-linecap%3D%22round%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Cpath%20d%3D%22M188%20250%20Q200%20261%20212%20250%22%20stroke%3D%22%23c06c7a%22%20stroke-width%3D%222.6%22%20fill%3D%22none%22%20stroke-linecap%3D%22round%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Cpath%20d%3D%22M124%20195%20Q140%20120%20200%20116%20Q260%20120%20276%20195%20Q254%20152%20228%20172%20Q208%20144%20192%20178%20Q172%20146%20150%20175%20Z%22%20fill%3D%22%234a2518%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Cpath%20d%3D%22M152%20146%20Q200%20128%20248%20148%22%20stroke%3D%22%239a5b3c%22%20stroke-width%3D%225%22%20opacity%3D%220.42%22%20fill%3D%22none%22%20stroke-linecap%3D%22round%22%2F%3E%0A%20%20%20%20%20%20%3C%2Fsvg%3E" alt="Aylin" class="w-full h-full object-contain" loading="lazy">
-                      <div class="absolute top-2 left-2 flex flex-wrap gap-1">
-                        <span class="px-2 py-0.5 rounded-full bg-black/70 border border-white/15 text-[10px] font-bold text-gray-100">Romantik</span>
-                        
-                      </div>
-                      <div class="absolute top-2 right-2 flex items-center gap-1">
-                        <button data-share-id="char_aylin" type="button" title="Arkadaşına Paylaş" class="card-share-btn w-7 h-7 rounded-full bg-black/75 hover:bg-cyan-600 border border-white/20 flex items-center justify-center text-xs">📤</button>
-                        
-                        <button data-like-id="char_aylin" type="button" title="Favori" class="card-like-btn w-7 h-7 rounded-full bg-black/75 hover:bg-rose-600/80 border border-white/20 flex items-center justify-center text-xs">🤍</button>
-                      </div>
-                      <div class="absolute inset-x-0 bottom-0 p-2.5 bg-gradient-to-t from-black/95 via-black/75 to-transparent">
-                        <div class="font-extrabold text-sm text-white truncate">Aylin</div>
-                        <div class="text-[11px] text-gray-300 line-clamp-2 leading-snug mt-0.5">Bebek isteyen sevgi dolu eşin</div>
-                        <div class="flex items-center justify-between text-[10px] text-gray-400 font-semibold mt-1.5">
-                          <span>💬 0</span>
-                          <span>❤️ 0</span>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                
-                  <div data-char-id="char_defne" class="char-card group relative rounded-2xl overflow-hidden bg-[#121222] border border-white/10 flex flex-col cursor-pointer">
-                    <div class="relative aspect-[3/4] bg-[#07070f] overflow-hidden">
-                      <img src="data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20400%20600%22%3E%0A%20%20%20%20%20%20%20%20%3Cdefs%3E%0A%20%20%20%20%20%20%20%20%20%20%3ClinearGradient%20id%3D%22bg%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%220%22%20y2%3D%221%22%3E%0A%20%20%20%20%20%20%20%20%20%20%20%20%3Cstop%20offset%3D%220%25%22%20stop-color%3D%22%23140f2d%22%2F%3E%0A%20%20%20%20%20%20%20%20%20%20%20%20%3Cstop%20offset%3D%22100%25%22%20stop-color%3D%22%233b103f%22%2F%3E%0A%20%20%20%20%20%20%20%20%20%20%3C%2FlinearGradient%3E%0A%20%20%20%20%20%20%20%20%20%20%3CradialGradient%20id%3D%22gl%22%20cx%3D%2250%25%22%20cy%3D%2232%25%22%20r%3D%2255%25%22%3E%0A%20%20%20%20%20%20%20%20%20%20%20%20%3Cstop%20offset%3D%220%25%22%20stop-color%3D%22%23c084fc%22%20stop-opacity%3D%220.45%22%2F%3E%0A%20%20%20%20%20%20%20%20%20%20%20%20%3Cstop%20offset%3D%22100%25%22%20stop-color%3D%22%23c084fc%22%20stop-opacity%3D%220%22%2F%3E%0A%20%20%20%20%20%20%20%20%20%20%3C%2FradialGradient%3E%0A%20%20%20%20%20%20%20%20%3C%2Fdefs%3E%0A%20%20%20%20%20%20%20%20%3Crect%20width%3D%22400%22%20height%3D%22600%22%20fill%3D%22url(%23bg)%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Crect%20width%3D%22400%22%20height%3D%22600%22%20fill%3D%22url(%23gl)%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Ccircle%20cx%3D%2270%22%20cy%3D%22110%22%20r%3D%2224%22%20fill%3D%22%23c084fc%22%20opacity%3D%220.22%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Ccircle%20cx%3D%22335%22%20cy%3D%22160%22%20r%3D%2236%22%20fill%3D%22%23f59e0b%22%20opacity%3D%220.18%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Ccircle%20cx%3D%22310%22%20cy%3D%2295%22%20r%3D%2210%22%20fill%3D%22%23ffffff%22%20opacity%3D%220.35%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Cpath%20d%3D%22M98%20165%20Q82%20320%20105%20465%20L295%20465%20Q318%20320%20302%20165%20Z%22%20fill%3D%22%23151522%22%20%2F%3E%3Cellipse%20cx%3D%22200%22%20cy%3D%22180%22%20rx%3D%2298%22%20ry%3D%22102%22%20fill%3D%22%23151522%22%20%2F%3E%0A%20%20%20%20%20%20%20%20%3Cpath%20d%3D%22M174%20265%20L226%20265%20L234%20345%20L166%20345%20Z%22%20fill%3D%22%23fde2d2%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Cpath%20d%3D%22M75%20600%20Q92%20385%20162%20342%20Q200%20362%20238%20342%20Q308%20385%20325%20600%20Z%22%20fill%3D%22%236d1230%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Cpath%20d%3D%22M156%20348%20Q200%20398%20244%20348%20L228%20425%20L200%20405%20L172%20425%20Z%22%20fill%3D%22%23f59e0b%22%20opacity%3D%220.88%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Cellipse%20cx%3D%22200%22%20cy%3D%22212%22%20rx%3D%2268%22%20ry%3D%2276%22%20fill%3D%22%23fde2d2%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Cellipse%20cx%3D%22164%22%20cy%3D%22232%22%20rx%3D%2214%22%20ry%3D%227%22%20fill%3D%22%23fb7185%22%20opacity%3D%220.28%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Cellipse%20cx%3D%22236%22%20cy%3D%22232%22%20rx%3D%2214%22%20ry%3D%227%22%20fill%3D%22%23fb7185%22%20opacity%3D%220.28%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Cellipse%20cx%3D%22171%22%20cy%3D%22212%22%20rx%3D%2213%22%20ry%3D%2215%22%20fill%3D%22%23ffffff%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Cellipse%20cx%3D%22229%22%20cy%3D%22212%22%20rx%3D%2213%22%20ry%3D%2215%22%20fill%3D%22%23ffffff%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Ccircle%20cx%3D%22172%22%20cy%3D%22214%22%20r%3D%229.5%22%20fill%3D%22%23a855f7%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Ccircle%20cx%3D%22228%22%20cy%3D%22214%22%20r%3D%229.5%22%20fill%3D%22%23a855f7%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Ccircle%20cx%3D%22172%22%20cy%3D%22215%22%20r%3D%224.5%22%20fill%3D%22%230f172a%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Ccircle%20cx%3D%22228%22%20cy%3D%22215%22%20r%3D%224.5%22%20fill%3D%22%230f172a%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Ccircle%20cx%3D%22168%22%20cy%3D%22209%22%20r%3D%223.2%22%20fill%3D%22%23ffffff%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Ccircle%20cx%3D%22224%22%20cy%3D%22209%22%20r%3D%223.2%22%20fill%3D%22%23ffffff%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Cpath%20d%3D%22M154%20198%20Q171%20190%20186%20198%22%20stroke%3D%22%231e1b2e%22%20stroke-width%3D%223.2%22%20fill%3D%22none%22%20stroke-linecap%3D%22round%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Cpath%20d%3D%22M214%20198%20Q229%20190%20246%20198%22%20stroke%3D%22%231e1b2e%22%20stroke-width%3D%223.2%22%20fill%3D%22none%22%20stroke-linecap%3D%22round%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Cpath%20d%3D%22M197%20229%20L200%20234%20L203%20229%22%20stroke%3D%22%23d49a89%22%20stroke-width%3D%221.8%22%20fill%3D%22none%22%20stroke-linecap%3D%22round%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Cpath%20d%3D%22M188%20250%20Q200%20261%20212%20250%22%20stroke%3D%22%23c06c7a%22%20stroke-width%3D%222.6%22%20fill%3D%22none%22%20stroke-linecap%3D%22round%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Cpath%20d%3D%22M124%20195%20Q140%20120%20200%20116%20Q260%20120%20276%20195%20Q254%20152%20228%20172%20Q208%20144%20192%20178%20Q172%20146%20150%20175%20Z%22%20fill%3D%22%23151522%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Cpath%20d%3D%22M152%20146%20Q200%20128%20248%20148%22%20stroke%3D%22%236366f1%22%20stroke-width%3D%225%22%20opacity%3D%220.42%22%20fill%3D%22none%22%20stroke-linecap%3D%22round%22%2F%3E%0A%20%20%20%20%20%20%3C%2Fsvg%3E" alt="Defne" class="w-full h-full object-contain" loading="lazy">
-                      <div class="absolute top-2 left-2 flex flex-wrap gap-1">
-                        <span class="px-2 py-0.5 rounded-full bg-black/70 border border-white/15 text-[10px] font-bold text-gray-100">Romantik</span>
-                        
-                      </div>
-                      <div class="absolute top-2 right-2 flex items-center gap-1">
-                        <button data-share-id="char_defne" type="button" title="Arkadaşına Paylaş" class="card-share-btn w-7 h-7 rounded-full bg-black/75 hover:bg-cyan-600 border border-white/20 flex items-center justify-center text-xs">📤</button>
-                        
-                        <button data-like-id="char_defne" type="button" title="Favori" class="card-like-btn w-7 h-7 rounded-full bg-black/75 hover:bg-rose-600/80 border border-white/20 flex items-center justify-center text-xs">🤍</button>
-                      </div>
-                      <div class="absolute inset-x-0 bottom-0 p-2.5 bg-gradient-to-t from-black/95 via-black/75 to-transparent">
-                        <div class="font-extrabold text-sm text-white truncate">Defne</div>
-                        <div class="text-[11px] text-gray-300 line-clamp-2 leading-snug mt-0.5">Geceyarısı caz kulübünün gizemli solisti</div>
-                        <div class="flex items-center justify-between text-[10px] text-gray-400 font-semibold mt-1.5">
-                          <span>💬 0</span>
-                          <span>❤️ 0</span>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                
-                  <div data-char-id="char_selin" class="char-card group relative rounded-2xl overflow-hidden bg-[#121222] border border-white/10 flex flex-col cursor-pointer">
-                    <div class="relative aspect-[3/4] bg-[#07070f] overflow-hidden">
-                      <img src="data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20400%20600%22%3E%0A%20%20%20%20%20%20%20%20%3Cdefs%3E%0A%20%20%20%20%20%20%20%20%20%20%3ClinearGradient%20id%3D%22bg%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%220%22%20y2%3D%221%22%3E%0A%20%20%20%20%20%20%20%20%20%20%20%20%3Cstop%20offset%3D%220%25%22%20stop-color%3D%22%23161b33%22%2F%3E%0A%20%20%20%20%20%20%20%20%20%20%20%20%3Cstop%20offset%3D%22100%25%22%20stop-color%3D%22%232d2252%22%2F%3E%0A%20%20%20%20%20%20%20%20%20%20%3C%2FlinearGradient%3E%0A%20%20%20%20%20%20%20%20%20%20%3CradialGradient%20id%3D%22gl%22%20cx%3D%2250%25%22%20cy%3D%2232%25%22%20r%3D%2255%25%22%3E%0A%20%20%20%20%20%20%20%20%20%20%20%20%3Cstop%20offset%3D%220%25%22%20stop-color%3D%22%2338bdf8%22%20stop-opacity%3D%220.45%22%2F%3E%0A%20%20%20%20%20%20%20%20%20%20%20%20%3Cstop%20offset%3D%22100%25%22%20stop-color%3D%22%2338bdf8%22%20stop-opacity%3D%220%22%2F%3E%0A%20%20%20%20%20%20%20%20%20%20%3C%2FradialGradient%3E%0A%20%20%20%20%20%20%20%20%3C%2Fdefs%3E%0A%20%20%20%20%20%20%20%20%3Crect%20width%3D%22400%22%20height%3D%22600%22%20fill%3D%22url(%23bg)%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Crect%20width%3D%22400%22%20height%3D%22600%22%20fill%3D%22url(%23gl)%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Ccircle%20cx%3D%2270%22%20cy%3D%22110%22%20r%3D%2224%22%20fill%3D%22%2338bdf8%22%20opacity%3D%220.22%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Ccircle%20cx%3D%22335%22%20cy%3D%22160%22%20r%3D%2236%22%20fill%3D%22%2338bdf8%22%20opacity%3D%220.18%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Ccircle%20cx%3D%22310%22%20cy%3D%2295%22%20r%3D%2210%22%20fill%3D%22%23ffffff%22%20opacity%3D%220.35%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Cellipse%20cx%3D%22200%22%20cy%3D%22185%22%20rx%3D%2292%22%20ry%3D%2296%22%20fill%3D%22%231d1c30%22%20%2F%3E%0A%20%20%20%20%20%20%20%20%3Cpath%20d%3D%22M174%20265%20L226%20265%20L234%20345%20L166%20345%20Z%22%20fill%3D%22%23fde2d2%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Cpath%20d%3D%22M75%20600%20Q92%20385%20162%20342%20Q200%20362%20238%20342%20Q308%20385%20325%20600%20Z%22%20fill%3D%22%231f2937%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Cpath%20d%3D%22M156%20348%20Q200%20398%20244%20348%20L228%20425%20L200%20405%20L172%20425%20Z%22%20fill%3D%22%2338bdf8%22%20opacity%3D%220.88%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Cellipse%20cx%3D%22200%22%20cy%3D%22212%22%20rx%3D%2268%22%20ry%3D%2276%22%20fill%3D%22%23fde2d2%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Cellipse%20cx%3D%22164%22%20cy%3D%22232%22%20rx%3D%2214%22%20ry%3D%227%22%20fill%3D%22%23fb7185%22%20opacity%3D%220.28%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Cellipse%20cx%3D%22236%22%20cy%3D%22232%22%20rx%3D%2214%22%20ry%3D%227%22%20fill%3D%22%23fb7185%22%20opacity%3D%220.28%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Cellipse%20cx%3D%22171%22%20cy%3D%22212%22%20rx%3D%2213%22%20ry%3D%2215%22%20fill%3D%22%23ffffff%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Cellipse%20cx%3D%22229%22%20cy%3D%22212%22%20rx%3D%2213%22%20ry%3D%2215%22%20fill%3D%22%23ffffff%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Ccircle%20cx%3D%22172%22%20cy%3D%22214%22%20r%3D%229.5%22%20fill%3D%22%23d97706%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Ccircle%20cx%3D%22228%22%20cy%3D%22214%22%20r%3D%229.5%22%20fill%3D%22%23d97706%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Ccircle%20cx%3D%22172%22%20cy%3D%22215%22%20r%3D%224.5%22%20fill%3D%22%230f172a%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Ccircle%20cx%3D%22228%22%20cy%3D%22215%22%20r%3D%224.5%22%20fill%3D%22%230f172a%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Ccircle%20cx%3D%22168%22%20cy%3D%22209%22%20r%3D%223.2%22%20fill%3D%22%23ffffff%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Ccircle%20cx%3D%22224%22%20cy%3D%22209%22%20r%3D%223.2%22%20fill%3D%22%23ffffff%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Cpath%20d%3D%22M154%20198%20Q171%20190%20186%20198%22%20stroke%3D%22%231e1b2e%22%20stroke-width%3D%223.2%22%20fill%3D%22none%22%20stroke-linecap%3D%22round%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Cpath%20d%3D%22M214%20198%20Q229%20190%20246%20198%22%20stroke%3D%22%231e1b2e%22%20stroke-width%3D%223.2%22%20fill%3D%22none%22%20stroke-linecap%3D%22round%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Cpath%20d%3D%22M197%20229%20L200%20234%20L203%20229%22%20stroke%3D%22%23d49a89%22%20stroke-width%3D%221.8%22%20fill%3D%22none%22%20stroke-linecap%3D%22round%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Cpath%20d%3D%22M188%20250%20Q200%20261%20212%20250%22%20stroke%3D%22%23c06c7a%22%20stroke-width%3D%222.6%22%20fill%3D%22none%22%20stroke-linecap%3D%22round%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Cpath%20d%3D%22M124%20195%20Q140%20120%20200%20116%20Q260%20120%20276%20195%20Q254%20152%20228%20172%20Q208%20144%20192%20178%20Q172%20146%20150%20175%20Z%22%20fill%3D%22%231d1c30%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Cpath%20d%3D%22M152%20146%20Q200%20128%20248%20148%22%20stroke%3D%22%238b5cf6%22%20stroke-width%3D%225%22%20opacity%3D%220.42%22%20fill%3D%22none%22%20stroke-linecap%3D%22round%22%2F%3E%0A%20%20%20%20%20%20%3C%2Fsvg%3E" alt="Selin" class="w-full h-full object-contain" loading="lazy">
-                      <div class="absolute top-2 left-2 flex flex-wrap gap-1">
-                        <span class="px-2 py-0.5 rounded-full bg-black/70 border border-white/15 text-[10px] font-bold text-gray-100">Günlük Yaşam</span>
-                        
-                      </div>
-                      <div class="absolute top-2 right-2 flex items-center gap-1">
-                        <button data-share-id="char_selin" type="button" title="Arkadaşına Paylaş" class="card-share-btn w-7 h-7 rounded-full bg-black/75 hover:bg-cyan-600 border border-white/20 flex items-center justify-center text-xs">📤</button>
-                        
-                        <button data-like-id="char_selin" type="button" title="Favori" class="card-like-btn w-7 h-7 rounded-full bg-black/75 hover:bg-rose-600/80 border border-white/20 flex items-center justify-center text-xs">🤍</button>
-                      </div>
-                      <div class="absolute inset-x-0 bottom-0 p-2.5 bg-gradient-to-t from-black/95 via-black/75 to-transparent">
-                        <div class="font-extrabold text-sm text-white truncate">Selin</div>
-                        <div class="text-[11px] text-gray-300 line-clamp-2 leading-snug mt-0.5">Aynı evde yaşadığın açık sözlü en yakın arkadaşın</div>
-                        <div class="flex items-center justify-between text-[10px] text-gray-400 font-semibold mt-1.5">
-                          <span>💬 0</span>
-                          <span>❤️ 0</span>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                
-                  <div data-char-id="char_akira" class="char-card group relative rounded-2xl overflow-hidden bg-[#121222] border border-white/10 flex flex-col cursor-pointer">
-                    <div class="relative aspect-[3/4] bg-[#07070f] overflow-hidden">
-                      <img src="data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20400%20600%22%3E%0A%20%20%20%20%20%20%20%20%3Cdefs%3E%0A%20%20%20%20%20%20%20%20%20%20%3ClinearGradient%20id%3D%22bg%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%220%22%20y2%3D%221%22%3E%0A%20%20%20%20%20%20%20%20%20%20%20%20%3Cstop%20offset%3D%220%25%22%20stop-color%3D%22%23071324%22%2F%3E%0A%20%20%20%20%20%20%20%20%20%20%20%20%3Cstop%20offset%3D%22100%25%22%20stop-color%3D%22%23133a5e%22%2F%3E%0A%20%20%20%20%20%20%20%20%20%20%3C%2FlinearGradient%3E%0A%20%20%20%20%20%20%20%20%20%20%3CradialGradient%20id%3D%22gl%22%20cx%3D%2250%25%22%20cy%3D%2232%25%22%20r%3D%2255%25%22%3E%0A%20%20%20%20%20%20%20%20%20%20%20%20%3Cstop%20offset%3D%220%25%22%20stop-color%3D%22%2322d3ee%22%20stop-opacity%3D%220.45%22%2F%3E%0A%20%20%20%20%20%20%20%20%20%20%20%20%3Cstop%20offset%3D%22100%25%22%20stop-color%3D%22%2322d3ee%22%20stop-opacity%3D%220%22%2F%3E%0A%20%20%20%20%20%20%20%20%20%20%3C%2FradialGradient%3E%0A%20%20%20%20%20%20%20%20%3C%2Fdefs%3E%0A%20%20%20%20%20%20%20%20%3Crect%20width%3D%22400%22%20height%3D%22600%22%20fill%3D%22url(%23bg)%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Crect%20width%3D%22400%22%20height%3D%22600%22%20fill%3D%22url(%23gl)%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Ccircle%20cx%3D%2270%22%20cy%3D%22110%22%20r%3D%2224%22%20fill%3D%22%2322d3ee%22%20opacity%3D%220.22%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Ccircle%20cx%3D%22335%22%20cy%3D%22160%22%20r%3D%2236%22%20fill%3D%22%23ec4899%22%20opacity%3D%220.18%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Ccircle%20cx%3D%22310%22%20cy%3D%2295%22%20r%3D%2210%22%20fill%3D%22%23ffffff%22%20opacity%3D%220.35%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Cpath%20d%3D%22M120%20140%20Q95%20260%20115%20385%20Q150%20365%20155%20240%20Z%22%20fill%3D%22%23cbd5e1%22%20%2F%3E%3Cpath%20d%3D%22M275%20150%20Q320%20265%20295%20395%20Q255%20370%20250%20240%20Z%22%20fill%3D%22%23cbd5e1%22%20%2F%3E%3Cellipse%20cx%3D%22200%22%20cy%3D%22185%22%20rx%3D%2294%22%20ry%3D%2298%22%20fill%3D%22%23cbd5e1%22%20%2F%3E%0A%20%20%20%20%20%20%20%20%3Cpath%20d%3D%22M174%20265%20L226%20265%20L234%20345%20L166%20345%20Z%22%20fill%3D%22%23fde2d2%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Cpath%20d%3D%22M75%20600%20Q92%20385%20162%20342%20Q200%20362%20238%20342%20Q308%20385%20325%20600%20Z%22%20fill%3D%22%23111827%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Cpath%20d%3D%22M156%20348%20Q200%20398%20244%20348%20L228%20425%20L200%20405%20L172%20425%20Z%22%20fill%3D%22%23ec4899%22%20opacity%3D%220.88%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Cellipse%20cx%3D%22200%22%20cy%3D%22212%22%20rx%3D%2268%22%20ry%3D%2276%22%20fill%3D%22%23fde2d2%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Cellipse%20cx%3D%22164%22%20cy%3D%22232%22%20rx%3D%2214%22%20ry%3D%227%22%20fill%3D%22%23fb7185%22%20opacity%3D%220.28%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Cellipse%20cx%3D%22236%22%20cy%3D%22232%22%20rx%3D%2214%22%20ry%3D%227%22%20fill%3D%22%23fb7185%22%20opacity%3D%220.28%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Cellipse%20cx%3D%22171%22%20cy%3D%22212%22%20rx%3D%2213%22%20ry%3D%2215%22%20fill%3D%22%23ffffff%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Cellipse%20cx%3D%22229%22%20cy%3D%22212%22%20rx%3D%2213%22%20ry%3D%2215%22%20fill%3D%22%23ffffff%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Ccircle%20cx%3D%22172%22%20cy%3D%22214%22%20r%3D%229.5%22%20fill%3D%22%2306b6d4%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Ccircle%20cx%3D%22228%22%20cy%3D%22214%22%20r%3D%229.5%22%20fill%3D%22%2306b6d4%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Ccircle%20cx%3D%22172%22%20cy%3D%22215%22%20r%3D%224.5%22%20fill%3D%22%230f172a%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Ccircle%20cx%3D%22228%22%20cy%3D%22215%22%20r%3D%224.5%22%20fill%3D%22%230f172a%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Ccircle%20cx%3D%22168%22%20cy%3D%22209%22%20r%3D%223.2%22%20fill%3D%22%23ffffff%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Ccircle%20cx%3D%22224%22%20cy%3D%22209%22%20r%3D%223.2%22%20fill%3D%22%23ffffff%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Cpath%20d%3D%22M154%20198%20Q171%20190%20186%20198%22%20stroke%3D%22%231e1b2e%22%20stroke-width%3D%223.2%22%20fill%3D%22none%22%20stroke-linecap%3D%22round%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Cpath%20d%3D%22M214%20198%20Q229%20190%20246%20198%22%20stroke%3D%22%231e1b2e%22%20stroke-width%3D%223.2%22%20fill%3D%22none%22%20stroke-linecap%3D%22round%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Cpath%20d%3D%22M197%20229%20L200%20234%20L203%20229%22%20stroke%3D%22%23d49a89%22%20stroke-width%3D%221.8%22%20fill%3D%22none%22%20stroke-linecap%3D%22round%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Cpath%20d%3D%22M188%20250%20Q200%20261%20212%20250%22%20stroke%3D%22%23c06c7a%22%20stroke-width%3D%222.6%22%20fill%3D%22none%22%20stroke-linecap%3D%22round%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Cpath%20d%3D%22M124%20195%20Q140%20120%20200%20116%20Q260%20120%20276%20195%20Q254%20152%20228%20172%20Q208%20144%20192%20178%20Q172%20146%20150%20175%20Z%22%20fill%3D%22%23cbd5e1%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Cpath%20d%3D%22M152%20146%20Q200%20128%20248%20148%22%20stroke%3D%22%2338bdf8%22%20stroke-width%3D%225%22%20opacity%3D%220.42%22%20fill%3D%22none%22%20stroke-linecap%3D%22round%22%2F%3E%0A%20%20%20%20%20%20%3C%2Fsvg%3E" alt="Akira" class="w-full h-full object-contain" loading="lazy">
-                      <div class="absolute top-2 left-2 flex flex-wrap gap-1">
-                        <span class="px-2 py-0.5 rounded-full bg-black/70 border border-white/15 text-[10px] font-bold text-gray-100">Siberpunk</span>
-                        
-                      </div>
-                      <div class="absolute top-2 right-2 flex items-center gap-1">
-                        <button data-share-id="char_akira" type="button" title="Arkadaşına Paylaş" class="card-share-btn w-7 h-7 rounded-full bg-black/75 hover:bg-cyan-600 border border-white/20 flex items-center justify-center text-xs">📤</button>
-                        
-                        <button data-like-id="char_akira" type="button" title="Favori" class="card-like-btn w-7 h-7 rounded-full bg-black/75 hover:bg-rose-600/80 border border-white/20 flex items-center justify-center text-xs">🤍</button>
-                      </div>
-                      <div class="absolute inset-x-0 bottom-0 p-2.5 bg-gradient-to-t from-black/95 via-black/75 to-transparent">
-                        <div class="font-extrabold text-sm text-white truncate">Akira</div>
-                        <div class="text-[11px] text-gray-300 line-clamp-2 leading-snug mt-0.5">Neon sokakların asi siber-kuryesi</div>
-                        <div class="flex items-center justify-between text-[10px] text-gray-400 font-semibold mt-1.5">
-                          <span>💬 0</span>
-                          <span>❤️ 0</span>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                
-                  <div data-char-id="char_kaelen" class="char-card group relative rounded-2xl overflow-hidden bg-[#121222] border border-white/10 flex flex-col cursor-pointer">
-                    <div class="relative aspect-[3/4] bg-[#07070f] overflow-hidden">
-                      <img src="data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20400%20600%22%3E%0A%20%20%20%20%20%20%20%20%3Cdefs%3E%0A%20%20%20%20%20%20%20%20%20%20%3ClinearGradient%20id%3D%22bg%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%220%22%20y2%3D%221%22%3E%0A%20%20%20%20%20%20%20%20%20%20%20%20%3Cstop%20offset%3D%220%25%22%20stop-color%3D%22%230c1f1a%22%2F%3E%0A%20%20%20%20%20%20%20%20%20%20%20%20%3Cstop%20offset%3D%22100%25%22%20stop-color%3D%22%231c3d32%22%2F%3E%0A%20%20%20%20%20%20%20%20%20%20%3C%2FlinearGradient%3E%0A%20%20%20%20%20%20%20%20%20%20%3CradialGradient%20id%3D%22gl%22%20cx%3D%2250%25%22%20cy%3D%2232%25%22%20r%3D%2255%25%22%3E%0A%20%20%20%20%20%20%20%20%20%20%20%20%3Cstop%20offset%3D%220%25%22%20stop-color%3D%22%2334d399%22%20stop-opacity%3D%220.45%22%2F%3E%0A%20%20%20%20%20%20%20%20%20%20%20%20%3Cstop%20offset%3D%22100%25%22%20stop-color%3D%22%2334d399%22%20stop-opacity%3D%220%22%2F%3E%0A%20%20%20%20%20%20%20%20%20%20%3C%2FradialGradient%3E%0A%20%20%20%20%20%20%20%20%3C%2Fdefs%3E%0A%20%20%20%20%20%20%20%20%3Crect%20width%3D%22400%22%20height%3D%22600%22%20fill%3D%22url(%23bg)%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Crect%20width%3D%22400%22%20height%3D%22600%22%20fill%3D%22url(%23gl)%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Ccircle%20cx%3D%2270%22%20cy%3D%22110%22%20r%3D%2224%22%20fill%3D%22%2334d399%22%20opacity%3D%220.22%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Ccircle%20cx%3D%22335%22%20cy%3D%22160%22%20r%3D%2236%22%20fill%3D%22%2310b981%22%20opacity%3D%220.18%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Ccircle%20cx%3D%22310%22%20cy%3D%2295%22%20r%3D%2210%22%20fill%3D%22%23ffffff%22%20opacity%3D%220.35%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Cpath%20d%3D%22M98%20165%20Q82%20320%20105%20465%20L295%20465%20Q318%20320%20302%20165%20Z%22%20fill%3D%22%23e2e8f0%22%20%2F%3E%3Cellipse%20cx%3D%22200%22%20cy%3D%22180%22%20rx%3D%2298%22%20ry%3D%22102%22%20fill%3D%22%23e2e8f0%22%20%2F%3E%0A%20%20%20%20%20%20%20%20%3Cpath%20d%3D%22M174%20265%20L226%20265%20L234%20345%20L166%20345%20Z%22%20fill%3D%22%23fde2d2%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Cpath%20d%3D%22M75%20600%20Q92%20385%20162%20342%20Q200%20362%20238%20342%20Q308%20385%20325%20600%20Z%22%20fill%3D%22%231e293b%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Cpath%20d%3D%22M156%20348%20Q200%20398%20244%20348%20L228%20425%20L200%20405%20L172%20425%20Z%22%20fill%3D%22%2310b981%22%20opacity%3D%220.88%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Cellipse%20cx%3D%22200%22%20cy%3D%22212%22%20rx%3D%2268%22%20ry%3D%2276%22%20fill%3D%22%23fde2d2%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Cellipse%20cx%3D%22164%22%20cy%3D%22232%22%20rx%3D%2214%22%20ry%3D%227%22%20fill%3D%22%23fb7185%22%20opacity%3D%220.28%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Cellipse%20cx%3D%22236%22%20cy%3D%22232%22%20rx%3D%2214%22%20ry%3D%227%22%20fill%3D%22%23fb7185%22%20opacity%3D%220.28%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Cellipse%20cx%3D%22171%22%20cy%3D%22212%22%20rx%3D%2213%22%20ry%3D%2215%22%20fill%3D%22%23ffffff%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Cellipse%20cx%3D%22229%22%20cy%3D%22212%22%20rx%3D%2213%22%20ry%3D%2215%22%20fill%3D%22%23ffffff%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Ccircle%20cx%3D%22172%22%20cy%3D%22214%22%20r%3D%229.5%22%20fill%3D%22%23e11d48%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Ccircle%20cx%3D%22228%22%20cy%3D%22214%22%20r%3D%229.5%22%20fill%3D%22%23e11d48%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Ccircle%20cx%3D%22172%22%20cy%3D%22215%22%20r%3D%224.5%22%20fill%3D%22%230f172a%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Ccircle%20cx%3D%22228%22%20cy%3D%22215%22%20r%3D%224.5%22%20fill%3D%22%230f172a%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Ccircle%20cx%3D%22168%22%20cy%3D%22209%22%20r%3D%223.2%22%20fill%3D%22%23ffffff%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Ccircle%20cx%3D%22224%22%20cy%3D%22209%22%20r%3D%223.2%22%20fill%3D%22%23ffffff%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Cpath%20d%3D%22M154%20198%20Q171%20190%20186%20198%22%20stroke%3D%22%231e1b2e%22%20stroke-width%3D%223.2%22%20fill%3D%22none%22%20stroke-linecap%3D%22round%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Cpath%20d%3D%22M214%20198%20Q229%20190%20246%20198%22%20stroke%3D%22%231e1b2e%22%20stroke-width%3D%223.2%22%20fill%3D%22none%22%20stroke-linecap%3D%22round%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Cpath%20d%3D%22M197%20229%20L200%20234%20L203%20229%22%20stroke%3D%22%23d49a89%22%20stroke-width%3D%221.8%22%20fill%3D%22none%22%20stroke-linecap%3D%22round%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Cpath%20d%3D%22M188%20250%20Q200%20261%20212%20250%22%20stroke%3D%22%23c06c7a%22%20stroke-width%3D%222.6%22%20fill%3D%22none%22%20stroke-linecap%3D%22round%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Cpath%20d%3D%22M124%20195%20Q140%20120%20200%20116%20Q260%20120%20276%20195%20Q254%20152%20228%20172%20Q208%20144%20192%20178%20Q172%20146%20150%20175%20Z%22%20fill%3D%22%23e2e8f0%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Cpath%20d%3D%22M152%20146%20Q200%20128%20248%20148%22%20stroke%3D%22%23ffffff%22%20stroke-width%3D%225%22%20opacity%3D%220.42%22%20fill%3D%22none%22%20stroke-linecap%3D%22round%22%2F%3E%0A%20%20%20%20%20%20%3C%2Fsvg%3E" alt="Kaelen" class="w-full h-full object-contain" loading="lazy">
-                      <div class="absolute top-2 left-2 flex flex-wrap gap-1">
-                        <span class="px-2 py-0.5 rounded-full bg-black/70 border border-white/15 text-[10px] font-bold text-gray-100">Fantastik</span>
-                        
-                      </div>
-                      <div class="absolute top-2 right-2 flex items-center gap-1">
-                        <button data-share-id="char_kaelen" type="button" title="Arkadaşına Paylaş" class="card-share-btn w-7 h-7 rounded-full bg-black/75 hover:bg-cyan-600 border border-white/20 flex items-center justify-center text-xs">📤</button>
-                        
-                        <button data-like-id="char_kaelen" type="button" title="Favori" class="card-like-btn w-7 h-7 rounded-full bg-black/75 hover:bg-rose-600/80 border border-white/20 flex items-center justify-center text-xs">🤍</button>
-                      </div>
-                      <div class="absolute inset-x-0 bottom-0 p-2.5 bg-gradient-to-t from-black/95 via-black/75 to-transparent">
-                        <div class="font-extrabold text-sm text-white truncate">Kaelen</div>
-                        <div class="text-[11px] text-gray-300 line-clamp-2 leading-snug mt-0.5">Karanlık ormanın koruyucu elf şövalyesi</div>
-                        <div class="flex items-center justify-between text-[10px] text-gray-400 font-semibold mt-1.5">
-                          <span>💬 0</span>
-                          <span>❤️ 0</span>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                
-                  <div data-char-id="char_lyra" class="char-card group relative rounded-2xl overflow-hidden bg-[#121222] border border-white/10 flex flex-col cursor-pointer">
-                    <div class="relative aspect-[3/4] bg-[#07070f] overflow-hidden">
-                      <img src="data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20400%20600%22%3E%0A%20%20%20%20%20%20%20%20%3Cdefs%3E%0A%20%20%20%20%20%20%20%20%20%20%3ClinearGradient%20id%3D%22bg%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%220%22%20y2%3D%221%22%3E%0A%20%20%20%20%20%20%20%20%20%20%20%20%3Cstop%20offset%3D%220%25%22%20stop-color%3D%22%231d103b%22%2F%3E%0A%20%20%20%20%20%20%20%20%20%20%20%20%3Cstop%20offset%3D%22100%25%22%20stop-color%3D%22%23421c6b%22%2F%3E%0A%20%20%20%20%20%20%20%20%20%20%3C%2FlinearGradient%3E%0A%20%20%20%20%20%20%20%20%20%20%3CradialGradient%20id%3D%22gl%22%20cx%3D%2250%25%22%20cy%3D%2232%25%22%20r%3D%2255%25%22%3E%0A%20%20%20%20%20%20%20%20%20%20%20%20%3Cstop%20offset%3D%220%25%22%20stop-color%3D%22%23c084fc%22%20stop-opacity%3D%220.45%22%2F%3E%0A%20%20%20%20%20%20%20%20%20%20%20%20%3Cstop%20offset%3D%22100%25%22%20stop-color%3D%22%23c084fc%22%20stop-opacity%3D%220%22%2F%3E%0A%20%20%20%20%20%20%20%20%20%20%3C%2FradialGradient%3E%0A%20%20%20%20%20%20%20%20%3C%2Fdefs%3E%0A%20%20%20%20%20%20%20%20%3Crect%20width%3D%22400%22%20height%3D%22600%22%20fill%3D%22url(%23bg)%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Crect%20width%3D%22400%22%20height%3D%22600%22%20fill%3D%22url(%23gl)%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Ccircle%20cx%3D%2270%22%20cy%3D%22110%22%20r%3D%2224%22%20fill%3D%22%23c084fc%22%20opacity%3D%220.22%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Ccircle%20cx%3D%22335%22%20cy%3D%22160%22%20r%3D%2236%22%20fill%3D%22%23f472b6%22%20opacity%3D%220.18%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Ccircle%20cx%3D%22310%22%20cy%3D%2295%22%20r%3D%2210%22%20fill%3D%22%23ffffff%22%20opacity%3D%220.35%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Cpath%20d%3D%22M98%20165%20Q82%20320%20105%20465%20L295%20465%20Q318%20320%20302%20165%20Z%22%20fill%3D%22%23a78bfa%22%20%2F%3E%3Cellipse%20cx%3D%22200%22%20cy%3D%22180%22%20rx%3D%2298%22%20ry%3D%22102%22%20fill%3D%22%23a78bfa%22%20%2F%3E%0A%20%20%20%20%20%20%20%20%3Cpath%20d%3D%22M174%20265%20L226%20265%20L234%20345%20L166%20345%20Z%22%20fill%3D%22%23fde2d2%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Cpath%20d%3D%22M75%20600%20Q92%20385%20162%20342%20Q200%20362%20238%20342%20Q308%20385%20325%20600%20Z%22%20fill%3D%22%231e1b4b%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Cpath%20d%3D%22M156%20348%20Q200%20398%20244%20348%20L228%20425%20L200%20405%20L172%20425%20Z%22%20fill%3D%22%23f472b6%22%20opacity%3D%220.88%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Cellipse%20cx%3D%22200%22%20cy%3D%22212%22%20rx%3D%2268%22%20ry%3D%2276%22%20fill%3D%22%23fde2d2%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Cellipse%20cx%3D%22164%22%20cy%3D%22232%22%20rx%3D%2214%22%20ry%3D%227%22%20fill%3D%22%23fb7185%22%20opacity%3D%220.28%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Cellipse%20cx%3D%22236%22%20cy%3D%22232%22%20rx%3D%2214%22%20ry%3D%227%22%20fill%3D%22%23fb7185%22%20opacity%3D%220.28%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Cellipse%20cx%3D%22171%22%20cy%3D%22212%22%20rx%3D%2213%22%20ry%3D%2215%22%20fill%3D%22%23ffffff%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Cellipse%20cx%3D%22229%22%20cy%3D%22212%22%20rx%3D%2213%22%20ry%3D%2215%22%20fill%3D%22%23ffffff%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Ccircle%20cx%3D%22172%22%20cy%3D%22214%22%20r%3D%229.5%22%20fill%3D%22%23eab308%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Ccircle%20cx%3D%22228%22%20cy%3D%22214%22%20r%3D%229.5%22%20fill%3D%22%23eab308%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Ccircle%20cx%3D%22172%22%20cy%3D%22215%22%20r%3D%224.5%22%20fill%3D%22%230f172a%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Ccircle%20cx%3D%22228%22%20cy%3D%22215%22%20r%3D%224.5%22%20fill%3D%22%230f172a%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Ccircle%20cx%3D%22168%22%20cy%3D%22209%22%20r%3D%223.2%22%20fill%3D%22%23ffffff%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Ccircle%20cx%3D%22224%22%20cy%3D%22209%22%20r%3D%223.2%22%20fill%3D%22%23ffffff%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Cpath%20d%3D%22M154%20198%20Q171%20190%20186%20198%22%20stroke%3D%22%231e1b2e%22%20stroke-width%3D%223.2%22%20fill%3D%22none%22%20stroke-linecap%3D%22round%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Cpath%20d%3D%22M214%20198%20Q229%20190%20246%20198%22%20stroke%3D%22%231e1b2e%22%20stroke-width%3D%223.2%22%20fill%3D%22none%22%20stroke-linecap%3D%22round%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Cpath%20d%3D%22M197%20229%20L200%20234%20L203%20229%22%20stroke%3D%22%23d49a89%22%20stroke-width%3D%221.8%22%20fill%3D%22none%22%20stroke-linecap%3D%22round%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Cpath%20d%3D%22M188%20250%20Q200%20261%20212%20250%22%20stroke%3D%22%23c06c7a%22%20stroke-width%3D%222.6%22%20fill%3D%22none%22%20stroke-linecap%3D%22round%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Cpath%20d%3D%22M124%20195%20Q140%20120%20200%20116%20Q260%20120%20276%20195%20Q254%20152%20228%20172%20Q208%20144%20192%20178%20Q172%20146%20150%20175%20Z%22%20fill%3D%22%23a78bfa%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Cpath%20d%3D%22M152%20146%20Q200%20128%20248%20148%22%20stroke%3D%22%23f5d0fe%22%20stroke-width%3D%225%22%20opacity%3D%220.42%22%20fill%3D%22none%22%20stroke-linecap%3D%22round%22%2F%3E%0A%20%20%20%20%20%20%3C%2Fsvg%3E" alt="Lyra" class="w-full h-full object-contain" loading="lazy">
-                      <div class="absolute top-2 left-2 flex flex-wrap gap-1">
-                        <span class="px-2 py-0.5 rounded-full bg-black/70 border border-white/15 text-[10px] font-bold text-gray-100">Anime</span>
-                        
-                      </div>
-                      <div class="absolute top-2 right-2 flex items-center gap-1">
-                        <button data-share-id="char_lyra" type="button" title="Arkadaşına Paylaş" class="card-share-btn w-7 h-7 rounded-full bg-black/75 hover:bg-cyan-600 border border-white/20 flex items-center justify-center text-xs">📤</button>
-                        
-                        <button data-like-id="char_lyra" type="button" title="Favori" class="card-like-btn w-7 h-7 rounded-full bg-black/75 hover:bg-rose-600/80 border border-white/20 flex items-center justify-center text-xs">🤍</button>
-                      </div>
-                      <div class="absolute inset-x-0 bottom-0 p-2.5 bg-gradient-to-t from-black/95 via-black/75 to-transparent">
-                        <div class="font-extrabold text-sm text-white truncate">Lyra</div>
-                        <div class="text-[11px] text-gray-300 line-clamp-2 leading-snug mt-0.5">Yasaklı büyü akademisinin dahi öğrencisi</div>
-                        <div class="flex items-center justify-between text-[10px] text-gray-400 font-semibold mt-1.5">
-                          <span>💬 0</span>
-                          <span>❤️ 0</span>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                
-                  <div data-char-id="char_nova7" class="char-card group relative rounded-2xl overflow-hidden bg-[#121222] border border-white/10 flex flex-col cursor-pointer">
-                    <div class="relative aspect-[3/4] bg-[#07070f] overflow-hidden">
-                      <img src="data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20400%20600%22%3E%0A%20%20%20%20%20%20%20%20%3Cdefs%3E%0A%20%20%20%20%20%20%20%20%20%20%3ClinearGradient%20id%3D%22bg%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%220%22%20y2%3D%221%22%3E%0A%20%20%20%20%20%20%20%20%20%20%20%20%3Cstop%20offset%3D%220%25%22%20stop-color%3D%22%230a1628%22%2F%3E%0A%20%20%20%20%20%20%20%20%20%20%20%20%3Cstop%20offset%3D%22100%25%22%20stop-color%3D%22%231e3a5f%22%2F%3E%0A%20%20%20%20%20%20%20%20%20%20%3C%2FlinearGradient%3E%0A%20%20%20%20%20%20%20%20%20%20%3CradialGradient%20id%3D%22gl%22%20cx%3D%2250%25%22%20cy%3D%2232%25%22%20r%3D%2255%25%22%3E%0A%20%20%20%20%20%20%20%20%20%20%20%20%3Cstop%20offset%3D%220%25%22%20stop-color%3D%22%2360a5fa%22%20stop-opacity%3D%220.45%22%2F%3E%0A%20%20%20%20%20%20%20%20%20%20%20%20%3Cstop%20offset%3D%22100%25%22%20stop-color%3D%22%2360a5fa%22%20stop-opacity%3D%220%22%2F%3E%0A%20%20%20%20%20%20%20%20%20%20%3C%2FradialGradient%3E%0A%20%20%20%20%20%20%20%20%3C%2Fdefs%3E%0A%20%20%20%20%20%20%20%20%3Crect%20width%3D%22400%22%20height%3D%22600%22%20fill%3D%22url(%23bg)%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Crect%20width%3D%22400%22%20height%3D%22600%22%20fill%3D%22url(%23gl)%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Ccircle%20cx%3D%2270%22%20cy%3D%22110%22%20r%3D%2224%22%20fill%3D%22%2360a5fa%22%20opacity%3D%220.22%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Ccircle%20cx%3D%22335%22%20cy%3D%22160%22%20r%3D%2236%22%20fill%3D%22%2338bdf8%22%20opacity%3D%220.18%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Ccircle%20cx%3D%22310%22%20cy%3D%2295%22%20r%3D%2210%22%20fill%3D%22%23ffffff%22%20opacity%3D%220.35%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Cellipse%20cx%3D%22200%22%20cy%3D%22185%22%20rx%3D%2292%22%20ry%3D%2296%22%20fill%3D%22%23f1f5f9%22%20%2F%3E%0A%20%20%20%20%20%20%20%20%3Cpath%20d%3D%22M174%20265%20L226%20265%20L234%20345%20L166%20345%20Z%22%20fill%3D%22%23fde2d2%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Cpath%20d%3D%22M75%20600%20Q92%20385%20162%20342%20Q200%20362%20238%20342%20Q308%20385%20325%20600%20Z%22%20fill%3D%22%230f172a%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Cpath%20d%3D%22M156%20348%20Q200%20398%20244%20348%20L228%20425%20L200%20405%20L172%20425%20Z%22%20fill%3D%22%2338bdf8%22%20opacity%3D%220.88%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Cellipse%20cx%3D%22200%22%20cy%3D%22212%22%20rx%3D%2268%22%20ry%3D%2276%22%20fill%3D%22%23fde2d2%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Cellipse%20cx%3D%22164%22%20cy%3D%22232%22%20rx%3D%2214%22%20ry%3D%227%22%20fill%3D%22%23fb7185%22%20opacity%3D%220.28%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Cellipse%20cx%3D%22236%22%20cy%3D%22232%22%20rx%3D%2214%22%20ry%3D%227%22%20fill%3D%22%23fb7185%22%20opacity%3D%220.28%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Cellipse%20cx%3D%22171%22%20cy%3D%22212%22%20rx%3D%2213%22%20ry%3D%2215%22%20fill%3D%22%23ffffff%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Cellipse%20cx%3D%22229%22%20cy%3D%22212%22%20rx%3D%2213%22%20ry%3D%2215%22%20fill%3D%22%23ffffff%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Ccircle%20cx%3D%22172%22%20cy%3D%22214%22%20r%3D%229.5%22%20fill%3D%22%233b82f6%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Ccircle%20cx%3D%22228%22%20cy%3D%22214%22%20r%3D%229.5%22%20fill%3D%22%233b82f6%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Ccircle%20cx%3D%22172%22%20cy%3D%22215%22%20r%3D%224.5%22%20fill%3D%22%230f172a%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Ccircle%20cx%3D%22228%22%20cy%3D%22215%22%20r%3D%224.5%22%20fill%3D%22%230f172a%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Ccircle%20cx%3D%22168%22%20cy%3D%22209%22%20r%3D%223.2%22%20fill%3D%22%23ffffff%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Ccircle%20cx%3D%22224%22%20cy%3D%22209%22%20r%3D%223.2%22%20fill%3D%22%23ffffff%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Cpath%20d%3D%22M154%20198%20Q171%20190%20186%20198%22%20stroke%3D%22%231e1b2e%22%20stroke-width%3D%223.2%22%20fill%3D%22none%22%20stroke-linecap%3D%22round%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Cpath%20d%3D%22M214%20198%20Q229%20190%20246%20198%22%20stroke%3D%22%231e1b2e%22%20stroke-width%3D%223.2%22%20fill%3D%22none%22%20stroke-linecap%3D%22round%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Cpath%20d%3D%22M197%20229%20L200%20234%20L203%20229%22%20stroke%3D%22%23d49a89%22%20stroke-width%3D%221.8%22%20fill%3D%22none%22%20stroke-linecap%3D%22round%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Cpath%20d%3D%22M188%20250%20Q200%20261%20212%20250%22%20stroke%3D%22%23c06c7a%22%20stroke-width%3D%222.6%22%20fill%3D%22none%22%20stroke-linecap%3D%22round%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Cpath%20d%3D%22M124%20195%20Q140%20120%20200%20116%20Q260%20120%20276%20195%20Q254%20152%20228%20172%20Q208%20144%20192%20178%20Q172%20146%20150%20175%20Z%22%20fill%3D%22%23f1f5f9%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Cpath%20d%3D%22M152%20146%20Q200%20128%20248%20148%22%20stroke%3D%22%2393c5fd%22%20stroke-width%3D%225%22%20opacity%3D%220.42%22%20fill%3D%22none%22%20stroke-linecap%3D%22round%22%2F%3E%0A%20%20%20%20%20%20%3C%2Fsvg%3E" alt="Nova-7" class="w-full h-full object-contain" loading="lazy">
-                      <div class="absolute top-2 left-2 flex flex-wrap gap-1">
-                        <span class="px-2 py-0.5 rounded-full bg-black/70 border border-white/15 text-[10px] font-bold text-gray-100">Bilim Kurgu</span>
-                        
-                      </div>
-                      <div class="absolute top-2 right-2 flex items-center gap-1">
-                        <button data-share-id="char_nova7" type="button" title="Arkadaşına Paylaş" class="card-share-btn w-7 h-7 rounded-full bg-black/75 hover:bg-cyan-600 border border-white/20 flex items-center justify-center text-xs">📤</button>
-                        
-                        <button data-like-id="char_nova7" type="button" title="Favori" class="card-like-btn w-7 h-7 rounded-full bg-black/75 hover:bg-rose-600/80 border border-white/20 flex items-center justify-center text-xs">🤍</button>
-                      </div>
-                      <div class="absolute inset-x-0 bottom-0 p-2.5 bg-gradient-to-t from-black/95 via-black/75 to-transparent">
-                        <div class="font-extrabold text-sm text-white truncate">Nova-7</div>
-                        <div class="text-[11px] text-gray-300 line-clamp-2 leading-snug mt-0.5">Duygu geliştirmeye başlayan yıldız gemisi androidi</div>
-                        <div class="flex items-center justify-between text-[10px] text-gray-400 font-semibold mt-1.5">
-                          <span>💬 0</span>
-                          <span>❤️ 0</span>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                
-                  <div data-char-id="char_dante" class="char-card group relative rounded-2xl overflow-hidden bg-[#121222] border border-white/10 flex flex-col cursor-pointer">
-                    <div class="relative aspect-[3/4] bg-[#07070f] overflow-hidden">
-                      <img src="data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20400%20600%22%3E%0A%20%20%20%20%20%20%20%20%3Cdefs%3E%0A%20%20%20%20%20%20%20%20%20%20%3ClinearGradient%20id%3D%22bg%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%220%22%20y2%3D%221%22%3E%0A%20%20%20%20%20%20%20%20%20%20%20%20%3Cstop%20offset%3D%220%25%22%20stop-color%3D%22%2318141c%22%2F%3E%0A%20%20%20%20%20%20%20%20%20%20%20%20%3Cstop%20offset%3D%22100%25%22%20stop-color%3D%22%2333242b%22%2F%3E%0A%20%20%20%20%20%20%20%20%20%20%3C%2FlinearGradient%3E%0A%20%20%20%20%20%20%20%20%20%20%3CradialGradient%20id%3D%22gl%22%20cx%3D%2250%25%22%20cy%3D%2232%25%22%20r%3D%2255%25%22%3E%0A%20%20%20%20%20%20%20%20%20%20%20%20%3Cstop%20offset%3D%220%25%22%20stop-color%3D%22%23f59e0b%22%20stop-opacity%3D%220.45%22%2F%3E%0A%20%20%20%20%20%20%20%20%20%20%20%20%3Cstop%20offset%3D%22100%25%22%20stop-color%3D%22%23f59e0b%22%20stop-opacity%3D%220%22%2F%3E%0A%20%20%20%20%20%20%20%20%20%20%3C%2FradialGradient%3E%0A%20%20%20%20%20%20%20%20%3C%2Fdefs%3E%0A%20%20%20%20%20%20%20%20%3Crect%20width%3D%22400%22%20height%3D%22600%22%20fill%3D%22url(%23bg)%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Crect%20width%3D%22400%22%20height%3D%22600%22%20fill%3D%22url(%23gl)%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Ccircle%20cx%3D%2270%22%20cy%3D%22110%22%20r%3D%2224%22%20fill%3D%22%23f59e0b%22%20opacity%3D%220.22%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Ccircle%20cx%3D%22335%22%20cy%3D%22160%22%20r%3D%2236%22%20fill%3D%22%23f59e0b%22%20opacity%3D%220.18%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Ccircle%20cx%3D%22310%22%20cy%3D%2295%22%20r%3D%2210%22%20fill%3D%22%23ffffff%22%20opacity%3D%220.35%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Cellipse%20cx%3D%22200%22%20cy%3D%22185%22%20rx%3D%2292%22%20ry%3D%2296%22%20fill%3D%22%2318181b%22%20%2F%3E%0A%20%20%20%20%20%20%20%20%3Cpath%20d%3D%22M174%20265%20L226%20265%20L234%20345%20L166%20345%20Z%22%20fill%3D%22%23fde2d2%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Cpath%20d%3D%22M75%20600%20Q92%20385%20162%20342%20Q200%20362%20238%20342%20Q308%20385%20325%20600%20Z%22%20fill%3D%22%2327272a%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Cpath%20d%3D%22M156%20348%20Q200%20398%20244%20348%20L228%20425%20L200%20405%20L172%20425%20Z%22%20fill%3D%22%23f59e0b%22%20opacity%3D%220.88%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Cellipse%20cx%3D%22200%22%20cy%3D%22212%22%20rx%3D%2268%22%20ry%3D%2276%22%20fill%3D%22%23fde2d2%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Cellipse%20cx%3D%22164%22%20cy%3D%22232%22%20rx%3D%2214%22%20ry%3D%227%22%20fill%3D%22%23fb7185%22%20opacity%3D%220.28%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Cellipse%20cx%3D%22236%22%20cy%3D%22232%22%20rx%3D%2214%22%20ry%3D%227%22%20fill%3D%22%23fb7185%22%20opacity%3D%220.28%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Cellipse%20cx%3D%22171%22%20cy%3D%22212%22%20rx%3D%2213%22%20ry%3D%2215%22%20fill%3D%22%23ffffff%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Cellipse%20cx%3D%22229%22%20cy%3D%22212%22%20rx%3D%2213%22%20ry%3D%2215%22%20fill%3D%22%23ffffff%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Ccircle%20cx%3D%22172%22%20cy%3D%22214%22%20r%3D%229.5%22%20fill%3D%22%23d97706%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Ccircle%20cx%3D%22228%22%20cy%3D%22214%22%20r%3D%229.5%22%20fill%3D%22%23d97706%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Ccircle%20cx%3D%22172%22%20cy%3D%22215%22%20r%3D%224.5%22%20fill%3D%22%230f172a%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Ccircle%20cx%3D%22228%22%20cy%3D%22215%22%20r%3D%224.5%22%20fill%3D%22%230f172a%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Ccircle%20cx%3D%22168%22%20cy%3D%22209%22%20r%3D%223.2%22%20fill%3D%22%23ffffff%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Ccircle%20cx%3D%22224%22%20cy%3D%22209%22%20r%3D%223.2%22%20fill%3D%22%23ffffff%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Cpath%20d%3D%22M154%20198%20Q171%20190%20186%20198%22%20stroke%3D%22%231e1b2e%22%20stroke-width%3D%223.2%22%20fill%3D%22none%22%20stroke-linecap%3D%22round%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Cpath%20d%3D%22M214%20198%20Q229%20190%20246%20198%22%20stroke%3D%22%231e1b2e%22%20stroke-width%3D%223.2%22%20fill%3D%22none%22%20stroke-linecap%3D%22round%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Cpath%20d%3D%22M197%20229%20L200%20234%20L203%20229%22%20stroke%3D%22%23d49a89%22%20stroke-width%3D%221.8%22%20fill%3D%22none%22%20stroke-linecap%3D%22round%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Cpath%20d%3D%22M188%20250%20Q200%20261%20212%20250%22%20stroke%3D%22%23c06c7a%22%20stroke-width%3D%222.6%22%20fill%3D%22none%22%20stroke-linecap%3D%22round%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Cpath%20d%3D%22M124%20195%20Q140%20120%20200%20116%20Q260%20120%20276%20195%20Q254%20152%20228%20172%20Q208%20144%20192%20178%20Q172%20146%20150%20175%20Z%22%20fill%3D%22%2318181b%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Cpath%20d%3D%22M152%20146%20Q200%20128%20248%20148%22%20stroke%3D%22%2352525b%22%20stroke-width%3D%225%22%20opacity%3D%220.42%22%20fill%3D%22none%22%20stroke-linecap%3D%22round%22%2F%3E%0A%20%20%20%20%20%20%3C%2Fsvg%3E" alt="Dante" class="w-full h-full object-contain" loading="lazy">
-                      <div class="absolute top-2 left-2 flex flex-wrap gap-1">
-                        <span class="px-2 py-0.5 rounded-full bg-black/70 border border-white/15 text-[10px] font-bold text-gray-100">Gizem</span>
-                        
-                      </div>
-                      <div class="absolute top-2 right-2 flex items-center gap-1">
-                        <button data-share-id="char_dante" type="button" title="Arkadaşına Paylaş" class="card-share-btn w-7 h-7 rounded-full bg-black/75 hover:bg-cyan-600 border border-white/20 flex items-center justify-center text-xs">📤</button>
-                        
-                        <button data-like-id="char_dante" type="button" title="Favori" class="card-like-btn w-7 h-7 rounded-full bg-black/75 hover:bg-rose-600/80 border border-white/20 flex items-center justify-center text-xs">🤍</button>
-                      </div>
-                      <div class="absolute inset-x-0 bottom-0 p-2.5 bg-gradient-to-t from-black/95 via-black/75 to-transparent">
-                        <div class="font-extrabold text-sm text-white truncate">Dante</div>
-                        <div class="text-[11px] text-gray-300 line-clamp-2 leading-snug mt-0.5">İstanbul yeraltı dünyasının karizmatik dedektifi</div>
-                        <div class="flex items-center justify-between text-[10px] text-gray-400 font-semibold mt-1.5">
-                          <span>💬 0</span>
-                          <span>❤️ 0</span>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                
-                  <div data-char-id="char_viktor" class="char-card group relative rounded-2xl overflow-hidden bg-[#121222] border border-white/10 flex flex-col cursor-pointer">
-                    <div class="relative aspect-[3/4] bg-[#07070f] overflow-hidden">
-                      <img src="data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20400%20600%22%3E%0A%20%20%20%20%20%20%20%20%3Cdefs%3E%0A%20%20%20%20%20%20%20%20%20%20%3ClinearGradient%20id%3D%22bg%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%220%22%20y2%3D%221%22%3E%0A%20%20%20%20%20%20%20%20%20%20%20%20%3Cstop%20offset%3D%220%25%22%20stop-color%3D%22%23101524%22%2F%3E%0A%20%20%20%20%20%20%20%20%20%20%20%20%3Cstop%20offset%3D%22100%25%22%20stop-color%3D%22%23232b42%22%2F%3E%0A%20%20%20%20%20%20%20%20%20%20%3C%2FlinearGradient%3E%0A%20%20%20%20%20%20%20%20%20%20%3CradialGradient%20id%3D%22gl%22%20cx%3D%2250%25%22%20cy%3D%2232%25%22%20r%3D%2255%25%22%3E%0A%20%20%20%20%20%20%20%20%20%20%20%20%3Cstop%20offset%3D%220%25%22%20stop-color%3D%22%23818cf8%22%20stop-opacity%3D%220.45%22%2F%3E%0A%20%20%20%20%20%20%20%20%20%20%20%20%3Cstop%20offset%3D%22100%25%22%20stop-color%3D%22%23818cf8%22%20stop-opacity%3D%220%22%2F%3E%0A%20%20%20%20%20%20%20%20%20%20%3C%2FradialGradient%3E%0A%20%20%20%20%20%20%20%20%3C%2Fdefs%3E%0A%20%20%20%20%20%20%20%20%3Crect%20width%3D%22400%22%20height%3D%22600%22%20fill%3D%22url(%23bg)%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Crect%20width%3D%22400%22%20height%3D%22600%22%20fill%3D%22url(%23gl)%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Ccircle%20cx%3D%2270%22%20cy%3D%22110%22%20r%3D%2224%22%20fill%3D%22%23818cf8%22%20opacity%3D%220.22%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Ccircle%20cx%3D%22335%22%20cy%3D%22160%22%20r%3D%2236%22%20fill%3D%22%23818cf8%22%20opacity%3D%220.18%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Ccircle%20cx%3D%22310%22%20cy%3D%2295%22%20r%3D%2210%22%20fill%3D%22%23ffffff%22%20opacity%3D%220.35%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Cellipse%20cx%3D%22200%22%20cy%3D%22185%22%20rx%3D%2292%22%20ry%3D%2296%22%20fill%3D%22%231e293b%22%20%2F%3E%0A%20%20%20%20%20%20%20%20%3Cpath%20d%3D%22M174%20265%20L226%20265%20L234%20345%20L166%20345%20Z%22%20fill%3D%22%23fde2d2%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Cpath%20d%3D%22M75%20600%20Q92%20385%20162%20342%20Q200%20362%20238%20342%20Q308%20385%20325%20600%20Z%22%20fill%3D%22%230f172a%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Cpath%20d%3D%22M156%20348%20Q200%20398%20244%20348%20L228%20425%20L200%20405%20L172%20425%20Z%22%20fill%3D%22%23818cf8%22%20opacity%3D%220.88%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Cellipse%20cx%3D%22200%22%20cy%3D%22212%22%20rx%3D%2268%22%20ry%3D%2276%22%20fill%3D%22%23fde2d2%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Cellipse%20cx%3D%22164%22%20cy%3D%22232%22%20rx%3D%2214%22%20ry%3D%227%22%20fill%3D%22%23fb7185%22%20opacity%3D%220.28%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Cellipse%20cx%3D%22236%22%20cy%3D%22232%22%20rx%3D%2214%22%20ry%3D%227%22%20fill%3D%22%23fb7185%22%20opacity%3D%220.28%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Cellipse%20cx%3D%22171%22%20cy%3D%22212%22%20rx%3D%2213%22%20ry%3D%2215%22%20fill%3D%22%23ffffff%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Cellipse%20cx%3D%22229%22%20cy%3D%22212%22%20rx%3D%2213%22%20ry%3D%2215%22%20fill%3D%22%23ffffff%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Ccircle%20cx%3D%22172%22%20cy%3D%22214%22%20r%3D%229.5%22%20fill%3D%22%230284c7%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Ccircle%20cx%3D%22228%22%20cy%3D%22214%22%20r%3D%229.5%22%20fill%3D%22%230284c7%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Ccircle%20cx%3D%22172%22%20cy%3D%22215%22%20r%3D%224.5%22%20fill%3D%22%230f172a%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Ccircle%20cx%3D%22228%22%20cy%3D%22215%22%20r%3D%224.5%22%20fill%3D%22%230f172a%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Ccircle%20cx%3D%22168%22%20cy%3D%22209%22%20r%3D%223.2%22%20fill%3D%22%23ffffff%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Ccircle%20cx%3D%22224%22%20cy%3D%22209%22%20r%3D%223.2%22%20fill%3D%22%23ffffff%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Cpath%20d%3D%22M154%20198%20Q171%20190%20186%20198%22%20stroke%3D%22%231e1b2e%22%20stroke-width%3D%223.2%22%20fill%3D%22none%22%20stroke-linecap%3D%22round%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Cpath%20d%3D%22M214%20198%20Q229%20190%20246%20198%22%20stroke%3D%22%231e1b2e%22%20stroke-width%3D%223.2%22%20fill%3D%22none%22%20stroke-linecap%3D%22round%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Cpath%20d%3D%22M197%20229%20L200%20234%20L203%20229%22%20stroke%3D%22%23d49a89%22%20stroke-width%3D%221.8%22%20fill%3D%22none%22%20stroke-linecap%3D%22round%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Cpath%20d%3D%22M188%20250%20Q200%20261%20212%20250%22%20stroke%3D%22%23c06c7a%22%20stroke-width%3D%222.6%22%20fill%3D%22none%22%20stroke-linecap%3D%22round%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Cpath%20d%3D%22M124%20195%20Q140%20120%20200%20116%20Q260%20120%20276%20195%20Q254%20152%20228%20172%20Q208%20144%20192%20178%20Q172%20146%20150%20175%20Z%22%20fill%3D%22%231e293b%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Cpath%20d%3D%22M152%20146%20Q200%20128%20248%20148%22%20stroke%3D%22%2364748b%22%20stroke-width%3D%225%22%20opacity%3D%220.42%22%20fill%3D%22none%22%20stroke-linecap%3D%22round%22%2F%3E%0A%20%20%20%20%20%20%3C%2Fsvg%3E" alt="Viktor" class="w-full h-full object-contain" loading="lazy">
-                      <div class="absolute top-2 left-2 flex flex-wrap gap-1">
-                        <span class="px-2 py-0.5 rounded-full bg-black/70 border border-white/15 text-[10px] font-bold text-gray-100">Rol Yapma</span>
-                        
-                      </div>
-                      <div class="absolute top-2 right-2 flex items-center gap-1">
-                        <button data-share-id="char_viktor" type="button" title="Arkadaşına Paylaş" class="card-share-btn w-7 h-7 rounded-full bg-black/75 hover:bg-cyan-600 border border-white/20 flex items-center justify-center text-xs">📤</button>
-                        
-                        <button data-like-id="char_viktor" type="button" title="Favori" class="card-like-btn w-7 h-7 rounded-full bg-black/75 hover:bg-rose-600/80 border border-white/20 flex items-center justify-center text-xs">🤍</button>
-                      </div>
-                      <div class="absolute inset-x-0 bottom-0 p-2.5 bg-gradient-to-t from-black/95 via-black/75 to-transparent">
-                        <div class="font-extrabold text-sm text-white truncate">Viktor</div>
-                        <div class="text-[11px] text-gray-300 line-clamp-2 leading-snug mt-0.5">Soğukkanlı ama korumacı CEO ortağın</div>
-                        <div class="flex items-center justify-between text-[10px] text-gray-400 font-semibold mt-1.5">
-                          <span>💬 0</span>
-                          <span>❤️ 0</span>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                
-                  <div data-char-id="char_elara" class="char-card group relative rounded-2xl overflow-hidden bg-[#121222] border border-white/10 flex flex-col cursor-pointer">
-                    <div class="relative aspect-[3/4] bg-[#07070f] overflow-hidden">
-                      <img src="data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20400%20600%22%3E%0A%20%20%20%20%20%20%20%20%3Cdefs%3E%0A%20%20%20%20%20%20%20%20%20%20%3ClinearGradient%20id%3D%22bg%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%220%22%20y2%3D%221%22%3E%0A%20%20%20%20%20%20%20%20%20%20%20%20%3Cstop%20offset%3D%220%25%22%20stop-color%3D%22%23210f26%22%2F%3E%0A%20%20%20%20%20%20%20%20%20%20%20%20%3Cstop%20offset%3D%22100%25%22%20stop-color%3D%22%234c1d3d%22%2F%3E%0A%20%20%20%20%20%20%20%20%20%20%3C%2FlinearGradient%3E%0A%20%20%20%20%20%20%20%20%20%20%3CradialGradient%20id%3D%22gl%22%20cx%3D%2250%25%22%20cy%3D%2232%25%22%20r%3D%2255%25%22%3E%0A%20%20%20%20%20%20%20%20%20%20%20%20%3Cstop%20offset%3D%220%25%22%20stop-color%3D%22%23fb7185%22%20stop-opacity%3D%220.45%22%2F%3E%0A%20%20%20%20%20%20%20%20%20%20%20%20%3Cstop%20offset%3D%22100%25%22%20stop-color%3D%22%23fb7185%22%20stop-opacity%3D%220%22%2F%3E%0A%20%20%20%20%20%20%20%20%20%20%3C%2FradialGradient%3E%0A%20%20%20%20%20%20%20%20%3C%2Fdefs%3E%0A%20%20%20%20%20%20%20%20%3Crect%20width%3D%22400%22%20height%3D%22600%22%20fill%3D%22url(%23bg)%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Crect%20width%3D%22400%22%20height%3D%22600%22%20fill%3D%22url(%23gl)%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Ccircle%20cx%3D%2270%22%20cy%3D%22110%22%20r%3D%2224%22%20fill%3D%22%23fb7185%22%20opacity%3D%220.22%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Ccircle%20cx%3D%22335%22%20cy%3D%22160%22%20r%3D%2236%22%20fill%3D%22%23fbbf24%22%20opacity%3D%220.18%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Ccircle%20cx%3D%22310%22%20cy%3D%2295%22%20r%3D%2210%22%20fill%3D%22%23ffffff%22%20opacity%3D%220.35%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Cpath%20d%3D%22M98%20165%20Q82%20320%20105%20465%20L295%20465%20Q318%20320%20302%20165%20Z%22%20fill%3D%22%23991b1b%22%20%2F%3E%3Cellipse%20cx%3D%22200%22%20cy%3D%22180%22%20rx%3D%2298%22%20ry%3D%22102%22%20fill%3D%22%23991b1b%22%20%2F%3E%0A%20%20%20%20%20%20%20%20%3Cpath%20d%3D%22M174%20265%20L226%20265%20L234%20345%20L166%20345%20Z%22%20fill%3D%22%23fde2d2%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Cpath%20d%3D%22M75%20600%20Q92%20385%20162%20342%20Q200%20362%20238%20342%20Q308%20385%20325%20600%20Z%22%20fill%3D%22%2331102f%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Cpath%20d%3D%22M156%20348%20Q200%20398%20244%20348%20L228%20425%20L200%20405%20L172%20425%20Z%22%20fill%3D%22%23fbbf24%22%20opacity%3D%220.88%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Cellipse%20cx%3D%22200%22%20cy%3D%22212%22%20rx%3D%2268%22%20ry%3D%2276%22%20fill%3D%22%23fde2d2%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Cellipse%20cx%3D%22164%22%20cy%3D%22232%22%20rx%3D%2214%22%20ry%3D%227%22%20fill%3D%22%23fb7185%22%20opacity%3D%220.28%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Cellipse%20cx%3D%22236%22%20cy%3D%22232%22%20rx%3D%2214%22%20ry%3D%227%22%20fill%3D%22%23fb7185%22%20opacity%3D%220.28%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Cellipse%20cx%3D%22171%22%20cy%3D%22212%22%20rx%3D%2213%22%20ry%3D%2215%22%20fill%3D%22%23ffffff%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Cellipse%20cx%3D%22229%22%20cy%3D%22212%22%20rx%3D%2213%22%20ry%3D%2215%22%20fill%3D%22%23ffffff%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Ccircle%20cx%3D%22172%22%20cy%3D%22214%22%20r%3D%229.5%22%20fill%3D%22%2310b981%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Ccircle%20cx%3D%22228%22%20cy%3D%22214%22%20r%3D%229.5%22%20fill%3D%22%2310b981%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Ccircle%20cx%3D%22172%22%20cy%3D%22215%22%20r%3D%224.5%22%20fill%3D%22%230f172a%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Ccircle%20cx%3D%22228%22%20cy%3D%22215%22%20r%3D%224.5%22%20fill%3D%22%230f172a%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Ccircle%20cx%3D%22168%22%20cy%3D%22209%22%20r%3D%223.2%22%20fill%3D%22%23ffffff%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Ccircle%20cx%3D%22224%22%20cy%3D%22209%22%20r%3D%223.2%22%20fill%3D%22%23ffffff%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Cpath%20d%3D%22M154%20198%20Q171%20190%20186%20198%22%20stroke%3D%22%231e1b2e%22%20stroke-width%3D%223.2%22%20fill%3D%22none%22%20stroke-linecap%3D%22round%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Cpath%20d%3D%22M214%20198%20Q229%20190%20246%20198%22%20stroke%3D%22%231e1b2e%22%20stroke-width%3D%223.2%22%20fill%3D%22none%22%20stroke-linecap%3D%22round%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Cpath%20d%3D%22M197%20229%20L200%20234%20L203%20229%22%20stroke%3D%22%23d49a89%22%20stroke-width%3D%221.8%22%20fill%3D%22none%22%20stroke-linecap%3D%22round%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Cpath%20d%3D%22M188%20250%20Q200%20261%20212%20250%22%20stroke%3D%22%23c06c7a%22%20stroke-width%3D%222.6%22%20fill%3D%22none%22%20stroke-linecap%3D%22round%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Cpath%20d%3D%22M124%20195%20Q140%20120%20200%20116%20Q260%20120%20276%20195%20Q254%20152%20228%20172%20Q208%20144%20192%20178%20Q172%20146%20150%20175%20Z%22%20fill%3D%22%23991b1b%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Cpath%20d%3D%22M152%20146%20Q200%20128%20248%20148%22%20stroke%3D%22%23f87171%22%20stroke-width%3D%225%22%20opacity%3D%220.42%22%20fill%3D%22none%22%20stroke-linecap%3D%22round%22%2F%3E%0A%20%20%20%20%20%20%3C%2Fsvg%3E" alt="Elara" class="w-full h-full object-contain" loading="lazy">
-                      <div class="absolute top-2 left-2 flex flex-wrap gap-1">
-                        <span class="px-2 py-0.5 rounded-full bg-black/70 border border-white/15 text-[10px] font-bold text-gray-100">Fantastik</span>
-                        
-                      </div>
-                      <div class="absolute top-2 right-2 flex items-center gap-1">
-                        <button data-share-id="char_elara" type="button" title="Arkadaşına Paylaş" class="card-share-btn w-7 h-7 rounded-full bg-black/75 hover:bg-cyan-600 border border-white/20 flex items-center justify-center text-xs">📤</button>
-                        
-                        <button data-like-id="char_elara" type="button" title="Favori" class="card-like-btn w-7 h-7 rounded-full bg-black/75 hover:bg-rose-600/80 border border-white/20 flex items-center justify-center text-xs">🤍</button>
-                      </div>
-                      <div class="absolute inset-x-0 bottom-0 p-2.5 bg-gradient-to-t from-black/95 via-black/75 to-transparent">
-                        <div class="font-extrabold text-sm text-white truncate">Elara</div>
-                        <div class="text-[11px] text-gray-300 line-clamp-2 leading-snug mt-0.5">Zaman kırılmalarında yolculuk eden gizemli rehber</div>
-                        <div class="flex items-center justify-between text-[10px] text-gray-400 font-semibold mt-1.5">
-                          <span>💬 0</span>
-                          <span>❤️ 0</span>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                
-            </div>
-          
+          <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-3">
+            <!-- Starter cards rendered dynamically -->
+          </div>
         </div>
       </main>
 
@@ -1319,10 +1018,8 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
 
   <!-- ==================== 3. IMMERSIVE 4K CRISP CHAT OVERLAY ==================== -->
   <div id="chat-overlay" class="hidden fixed inset-0 z-40 bg-[#05050a] flex flex-col overflow-hidden">
-    <!-- Zero-Blur 4K Full-View Background Layer -->
     <div id="chat-bg-layer" class="absolute inset-0 bg-[#05050a] bg-center bg-no-repeat bg-contain pointer-events-none"></div>
 
-    <!-- Top Chat Header -->
     <div id="chat-top-bar" class="relative z-10 flex items-center justify-between gap-2 px-3 py-2.5 chat-bar-crisp border-b">
       <div class="flex items-center gap-2.5 min-w-0">
         <button id="chat-back-btn" type="button" class="w-9 h-9 rounded-full bg-black/50 hover:bg-black/75 border border-white/15 flex items-center justify-center text-white text-sm font-black shrink-0">←</button>
@@ -1337,7 +1034,6 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
       </div>
 
       <div class="flex items-center gap-1.5 shrink-0">
-        <!-- Mode button + hover/tap info popover -->
         <div class="relative">
           <button id="chat-mode-btn" type="button" class="px-2.5 py-1.5 rounded-full bg-black/55 hover:bg-black/75 border border-white/15 text-[11px] font-bold text-violet-200">⚡ Standart</button>
           <div id="mode-popover" class="hidden absolute right-0 top-10 w-64 p-3 rounded-2xl bg-[#11111e] border border-white/15 shadow-2xl z-30 text-left space-y-2">
@@ -1363,23 +1059,16 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
       </div>
     </div>
 
-    <!-- Peek Mode Exit Floating Button -->
     <button id="chat-unpeek-btn" type="button" class="hidden fixed top-4 right-4 z-50 px-3.5 py-2 rounded-full bg-black/75 border border-white/25 text-xs font-extrabold text-white shadow-xl">
       👁️ Sohbete Dön
     </button>
 
-    <!-- Chat Messages List -->
     <div id="chat-messages" class="relative z-10 flex-1 overflow-y-auto thin-scroll px-3 md:px-6 py-4 space-y-3 select-text"></div>
 
-    <!-- Bottom Controls & Composer -->
     <div id="chat-bottom-area" class="relative z-10 chat-bar-crisp border-t px-2.5 md:px-4 pt-2 safe-pb space-y-2">
-      <!-- Multi-character speaker bar (shown automatically when extra characters exist) -->
       <div id="chat-speaker-bar" class="hidden flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5"></div>
-
-      <!-- Smart Reply Suggestions Bar -->
       <div id="chat-ideas-bar" class="hidden flex flex-col gap-1.5 p-2 rounded-2xl bg-black/70 border border-white/15"></div>
 
-      <!-- Quick Action Pills -->
       <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
         <button id="btn-insert-action" type="button" class="shrink-0 px-2.5 py-1 rounded-full bg-black/55 hover:bg-white/15 border border-white/15 text-[11px] font-bold text-purple-200">*Aksiyon*</button>
         <button id="btn-continue-ai" type="button" class="shrink-0 px-2.5 py-1 rounded-full bg-violet-600/80 hover:bg-violet-500 border border-violet-400/40 text-[11px] font-extrabold text-white">⏩ Devam Et</button>
@@ -1389,7 +1078,6 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
         <button id="btn-memory-open" type="button" class="shrink-0 px-2.5 py-1 rounded-full bg-black/55 hover:bg-white/15 border border-white/15 text-[11px] font-bold text-emerald-200">🧠 Hafıza</button>
       </div>
 
-      <!-- Input Row -->
       <div class="flex items-end gap-2">
         <textarea id="chat-input" rows="1" placeholder="Mesajını yaz... (*aksiyon için yıldız kullan*)" class="flex-1 max-h-28 px-3.5 py-2.5 rounded-2xl bg-black/65 border border-white/15 text-sm text-white placeholder-gray-400 focus:outline-none focus:border-violet-400 resize-none leading-snug"></textarea>
         <button id="chat-send-btn" type="button" class="w-11 h-11 rounded-2xl bg-gradient-to-br from-violet-600 to-fuchsia-600 hover:from-violet-500 hover:to-fuchsia-500 active:scale-95 flex items-center justify-center text-white font-black text-base shadow-lg shrink-0">➤</button>
@@ -1414,9 +1102,6 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
   (function () {
     'use strict';
 
-    /* =========================================================================
-       1. CONSTANTS, IMAGE STYLES, CHAT MODES & 10 ILLUSTRATED STARTERS
-       ========================================================================= */
     const DB_NAME = 'PolyVibeDB_v1';
     const DB_STORE = 'kv';
     const LS_KEY = 'polyvibe_state_v1';
@@ -1493,7 +1178,6 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
       return CHAT_MODES.find(m => m.id === id) || CHAT_MODES[0];
     }
 
-    // Inline crisp SVG portrait generator (zero external broken image URLs)
     function buildStarterSVG({ bg1, bg2, glow, hair, hairHi, eye, outfit, accent, hairStyle = 'long', skin = '#fde2d2' }) {
       const backHair = hairStyle === 'short'
         ? `<ellipse cx="200" cy="185" rx="92" ry="96" fill="${hair}" />`
@@ -1655,11 +1339,8 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
       }
     ];
 
-    /* =========================================================================
-       2. GLOBAL APPLICATION STATE
-       ========================================================================= */
     const state = {
-      user: null, // { uid, name, email, photoURL, provider: 'google'|'local'|'guest' }
+      user: null,
       savedAccounts: [],
       persona: { name: 'Gezgin', bio: '' },
       activeTab: 'discover',
@@ -1729,9 +1410,6 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
       }
     };
 
-    /* =========================================================================
-       3. UI, TEXT FORMATTING & 4K IMAGE HELPERS
-       ========================================================================= */
     function escapeHtml(str) {
       return String(str ?? '')
         .replace(/&/g, '&amp;')
@@ -1752,7 +1430,6 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
       let colorIdx = 0;
 
       const lines = safe.split('\n').map(line => {
-        // Highlight speaker prefixes like **Adı:** or Adı:
         let out = line.replace(/^(\*\*([^*:\n]{1,36}):\*\*|([A-Za-zÇĞİÖŞÜçğıöşü0-9 _-]{2,28}):)(?=\s)/, (m, full, bName, pName) => {
           const nm = (bName || pName || '').trim();
           if (!speakerColors.has(nm.toLowerCase())) {
@@ -1762,9 +1439,7 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
           const cClass = `rp-speaker-${speakerColors.get(nm.toLowerCase())}`;
           return `<span class="${cClass}">${nm}:</span>`;
         });
-        // Bold **text**
         out = out.replace(/\*\*([^*]+)\*\*/g, '<strong class="text-white font-bold">$1</strong>');
-        // Italic *action*
         out = out.replace(/\*([^*]+)\*/g, '<span class="rp-action">*$1*</span>');
         return out;
       });
@@ -1918,9 +1593,6 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
       }
     }
 
-    /* =========================================================================
-       4. PERSISTENCE (IndexedDB + localStorage + SMART MERGE)
-       ========================================================================= */
     function openIDB() {
       return new Promise((resolve, reject) => {
         if (!window.indexedDB) return reject(new Error('No IDB'));
@@ -2049,7 +1721,6 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
       const snap = getSnapshot();
       await idbSet('polyvibe_state', snap);
       try {
-        // Keep lightweight backup in localStorage (skip giant base64 if quota exceeded)
         localStorage.setItem(LS_KEY, JSON.stringify(snap));
       } catch {
         try {
@@ -2068,11 +1739,7 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
       }, 450);
     }
 
-    /* =========================================================================
-       5. ONLINE CLOUD ENGINE (DYNAMIC FIREBASE — NEVER BLOCKS UI)
-       ========================================================================= */
     async function initCloudPlatform() {
-      // Allow room sharing via URL hash (#room=ODAKODU or #pack=...) so friends join the same live channel
       try {
         const h = String(window.location.hash || '');
         const m = h.match(/room=([A-Za-z0-9_-]{3,40})/);
@@ -2106,7 +1773,6 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
 
       attachLocalRoomChannel();
 
-      // 0) Try real self-hosted backend server first (/api/bootstrap + SSE stream)
       const serverBase = getBackendServerUrl();
       if (serverBase) {
         const connected = await initBackendServer(serverBase);
@@ -2152,7 +1818,6 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
         state.cloud.fbModules = { authMod, fsMod };
         state.cloud.ready = true;
 
-        // Handle mobile redirect sign-in result if returning from Google OAuth
         try {
           const red = await authMod.getRedirectResult(auth);
           if (red?.user) {
@@ -2160,7 +1825,6 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
           }
         } catch {}
 
-        // Sign in anonymously or with custom token to allow live lobby/community read
         if (!auth.currentUser) {
           try {
             if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
@@ -2192,7 +1856,6 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
       }
     }
 
-    // Real backend server client (Express + SSE live updates)
     let serverEventSource = null;
     function getBackendServerUrl() {
       const fromSettings = (state.settings?.serverUrl || '').trim();
@@ -2253,7 +1916,6 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
       }
     }
 
-    // Cross-account room bridge (no Firebase config required)
     let bridgePollTimer = null;
     let lastBridgeSyncTs = 0;
 
@@ -2367,7 +2029,6 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
       return packedUrl.length <= 28000 ? packedUrl : `${base}#room=${room}`;
     }
 
-    // Same-browser / multi-tab instant channel + room sync fallback
     let roomChannel = null;
     function attachLocalRoomChannel() {
       try {
@@ -2428,10 +2089,6 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
       scheduleSave();
     }
 
-    function getCloudBasePath() {
-      return `artifacts/${state.cloud.appId}`;
-    }
-
     async function loadCloudUserData() {
       if (!state.cloud.online || !state.cloud.userId || !state.cloud.db) return;
       try {
@@ -2442,7 +2099,6 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
           applySnapshotToState(snap.data());
           renderActiveTab();
         }
-        // Automatically publish any public custom characters that were created before cloud connected
         syncAllPublicCharsToCloud();
       } catch {}
     }
@@ -2452,7 +2108,6 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
         return avatarStr || '';
       }
       let out = avatarStr;
-      // Progressive compression to guarantee staying safely under Firestore's 1MB document limit
       const passes = [
         { maxDim: 720, quality: 0.78 },
         { maxDim: 520, quality: 0.70 },
@@ -2532,7 +2187,6 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
         ? `room_${state.cloud.roomId}_`
         : '';
 
-      // 1) Public community characters
       try {
         const qChars = fsMod.collection(state.cloud.db, 'artifacts', appId, 'public', 'data', `${roomColPrefix}communityChars`);
         fsMod.onSnapshot(qChars, snap => {
@@ -2547,7 +2201,6 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
         });
       } catch {}
 
-      // 2) Global real stats
       try {
         const qStats = fsMod.collection(state.cloud.db, 'artifacts', appId, 'public', 'data', `${roomColPrefix}charStats`);
         fsMod.onSnapshot(qStats, snap => {
@@ -2558,7 +2211,6 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
         }, () => {});
       } catch {}
 
-      // 3) Live Online Lobby messages
       try {
         const qLobby = fsMod.collection(state.cloud.db, 'artifacts', appId, 'public', 'data', `${roomColPrefix}lobbyMessages`);
         fsMod.onSnapshot(qLobby, snap => {
@@ -2573,7 +2225,6 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
         });
       } catch {}
 
-      // 4) Presence heartbeat
       updateOnlinePresence();
       setInterval(updateOnlinePresence, 45000);
     }
@@ -2624,14 +2275,12 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
         updatedAt: Date.now()
       };
 
-      // Keep local community mirror updated immediately
       state.communityChars = [
         pubPayload,
         ...state.communityChars.filter(c => c.id !== pubPayload.id)
       ];
       broadcastToRoom({ type: 'char_publish', char: pubPayload });
 
-      // Real backend server publish
       const serverBase = getBackendServerUrl();
       if (serverBase && state.cloud.backendMode) {
         try {
@@ -2647,7 +2296,6 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
         } catch {}
       }
 
-      // Push to cross-account Room Bridge even if Firebase is not configured
       let bridgedOk = false;
       try {
         const existing = await fetchBridgeSnapshot('chars').catch(() => null);
@@ -2752,7 +2400,7 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
             ? `room_${state.cloud.roomId}_`
             : '';
           await fsMod.setDoc(fsMod.doc(state.cloud.db, 'artifacts', state.cloud.appId, 'public', 'data', `${roomColPrefix}lobbyMessages`, msg.id), msg);
-        } catch (err) {
+        } catch {
           showToast('Lobi mesajı buluta gönderilemedi (yerel/oda modunda).', 'info');
         }
       } else {
@@ -2773,9 +2421,6 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
       }
     }
 
-    /* =========================================================================
-       6. CHARACTERS, STORIES, REAL STATS & EDITING
-       ========================================================================= */
     function getAllCharacters() {
       const map = new Map();
       for (const c of state.customChars) {
@@ -2933,10 +2578,8 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
       };
     }
 
-    /* =========================================================================
-       7. MULTI-CHARACTER AI ENGINE (GEMINI + CUSTOM API + SMART FALLBACK)
-       ========================================================================= */
     const GEMINI_TEXT_MODELS = [
+      'gemini-3.5-flash-lite',
       'gemini-2.5-flash-preview-09-2025',
       'gemini-2.5-flash',
       'gemini-2.0-flash'
@@ -3041,13 +2684,23 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
       return merged.map(m => ({ role: m.role, parts: [{ text: m.text }] }));
     }
 
+    function withTimeout(promise, ms = 14000) {
+      return new Promise((resolve, reject) => {
+        const timer = setTimeout(() => reject(new Error('Zaman aşımı')), ms);
+        promise.then(
+          v => { clearTimeout(timer); resolve(v); },
+          e => { clearTimeout(timer); reject(e); }
+        );
+      });
+    }
+
     async function callGeminiText(systemInstruction, contents, apiKey) {
-      const keyParam = apiKey ? `?key=${encodeURIComponent(apiKey)}` : '?key=';
+      const keyParam = apiKey ? `?key=${encodeURIComponent(apiKey)}` : '';
       let lastErr = null;
       for (const model of GEMINI_TEXT_MODELS) {
         try {
           const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent${keyParam}`;
-          const res = await fetch(url, {
+          const res = await withTimeout(fetch(url, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
@@ -3059,7 +2712,7 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
                 maxOutputTokens: 900
               }
             })
-          });
+          }), 14000);
           if (!res.ok) {
             const errData = await res.json().catch(() => ({}));
             throw new Error(errData?.error?.message || `HTTP ${res.status}`);
@@ -3098,14 +2751,14 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
         messages.push({ role: 'user', content: cue });
       }
 
-      const res = await fetch(endpoint, {
+      const res = await withTimeout(fetch(endpoint, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
           'Authorization': `Bearer ${apiKey}`
         },
         body: JSON.stringify({ model, messages, temperature: 0.9, max_tokens: 600 })
-      });
+      }), 14000);
       if (!res.ok) throw new Error(`Özel API Hatası (${res.status})`);
       const data = await res.json();
       const txt = data?.choices?.[0]?.message?.content?.trim();
@@ -3234,9 +2887,6 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
       }
     }
 
-    /* =========================================================================
-       8. AI IMAGE GENERATION (4K ANIME/STYLES + LIVE MODELS + FALLBACK)
-       ========================================================================= */
     function buildStyledImagePrompt(desc, styleId, charName) {
       const st = getImageStyleById(styleId);
       return `${charName ? `Character portrait of ${charName}: ` : ''}${desc}. Art style: ${st.promptSuffix}. High resolution, crisp clean focus, vertical framing, no watermarks, no text.`;
@@ -3277,17 +2927,17 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
       const prompt = buildStyledImagePrompt(desc, styleId, charName);
       const st = getImageStyleById(styleId);
       const apiKey = state.settings.geminiApiKey || '';
-      const keyParam = apiKey ? `?key=${encodeURIComponent(apiKey)}` : '?key=';
+      const keyParam = apiKey ? `?key=${encodeURIComponent(apiKey)}` : '';
 
       try {
-        const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/imagen-3.0-generate-002:predict${keyParam}`, {
+        const res = await withTimeout(fetch(`https://generativelanguage.googleapis.com/v1beta/models/imagen-3.0-generate-002:predict${keyParam}`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             instances: [{ prompt }],
             parameters: { sampleCount: 1, aspectRatio: st.aspectRatio || '3:4' }
           })
-        });
+        }), 14000);
         if (res.ok) {
           const data = await res.json();
           const b64 = data?.predictions?.[0]?.bytesBase64Encoded;
@@ -3296,14 +2946,14 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
       } catch {}
 
       try {
-        const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-image-preview:generateContent${keyParam}`, {
+        const res = await withTimeout(fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-image-preview:generateContent${keyParam}`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             contents: [{ parts: [{ text: prompt }] }],
             generationConfig: { responseModalities: ['IMAGE', 'TEXT'] }
           })
-        });
+        }), 14000);
         if (res.ok) {
           const data = await res.json();
           const parts = data?.candidates?.[0]?.content?.parts || [];
@@ -3318,9 +2968,6 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
       return buildDynamicFallbackPortrait(desc, styleId);
     }
 
-    /* =========================================================================
-       9. TEXT-TO-SPEECH & STANDALONE .HTML EXPORT
-       ========================================================================= */
     function speakText(text, voiceCfg = {}) {
       try {
         if (!window.speechSynthesis) return showToast('Tarayıcın sesli okumayı desteklemiyor.', 'info');
@@ -3368,9 +3015,6 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
       }
     }
 
-    /* =========================================================================
-       10. GOOGLE ACCOUNT AUTH GATE & NAVIGATION CHROME
-       ========================================================================= */
     function rememberAccount(acc) {
       if (!acc || (!acc.email && !acc.name)) return;
       const key = (acc.email || acc.uid || acc.name).toLowerCase();
@@ -3456,7 +3100,6 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
             }
           }
         }
-        // Smooth focus on inline Google account chooser without error banners
         const emailInput = document.getElementById('auth-email');
         const nameInput = document.getElementById('auth-name');
         if (nameInput && !nameInput.value.trim()) nameInput.focus();
@@ -3551,9 +3194,6 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
       else if (state.activeTab === 'profile') renderProfileView();
     }
 
-    /* =========================================================================
-       11. SHARE / IMPORT CHARACTER & DISCOVER VIEW
-       ========================================================================= */
     function copyTextSafe(text) {
       try {
         const ta = document.createElement('textarea');
@@ -3642,7 +3282,6 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
             <h3 class="text-sm font-extrabold text-white">📤 "${escapeHtml(char.name)}" Karakterini Paylaş</h3>
             <button id="m-close" type="button" class="text-gray-400 hover:text-white font-bold">✕</button>
           </div>
-
           <div class="p-3 rounded-2xl bg-white/[0.05] border border-white/10 space-y-2 text-xs">
             <div class="flex items-center justify-between">
               <span class="font-bold text-white">🌐 Canlı Topluluk Durumu</span>
@@ -3655,7 +3294,6 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
             </p>
             ${state.cloud.online ? `<button id="m-republish-btn" type="button" class="w-full py-2 rounded-xl bg-emerald-600/80 hover:bg-emerald-500 text-xs font-extrabold text-white">🌐 Canlı Topluluğa Şimdi Yayınla / Güncelle</button>` : ''}
           </div>
-
           <div class="space-y-2">
             <button id="m-copy-room-link-btn" type="button" class="w-full py-2.5 px-3.5 rounded-xl bg-gradient-to-r from-emerald-600 to-cyan-600 hover:from-emerald-500 hover:to-cyan-500 text-xs font-extrabold text-white shadow">
               🔗 Ortak Oda Linkini Kopyala (Karakter + Lobi Dahil)
@@ -3667,7 +3305,6 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
               💾 Karakter Kartı İndir (.json — 4K Görsel Dahil)
             </button>
           </div>
-          <p class="text-[10px] text-gray-400 text-center">Arkadaşın Keşfet ekranındaki <strong>📥 Karakter Al</strong> butonuna basıp kodu yapıştırarak veya dosyayı seçerek anında ekleyebilir.</p>
         </div>
       `);
 
@@ -3707,9 +3344,9 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
         try {
           const code = await buildCharacterShareCode(char);
           if (copyTextSafe(code)) {
-            showToast('✅ Paylaşım kodu kopyalandı! Arkadaşına yapıştırıp gönderebilirsin.', 'success');
+            showToast('✅ Paylaşım kodu kopyalandı!', 'success');
           } else {
-            showToast('Kod kopyalanamadı, Kart İndir (.json) kullanabilirsin.', 'error');
+            showToast('Kod kopyalanamadı.', 'error');
           }
         } finally {
           btn.disabled = false;
@@ -3726,7 +3363,7 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
         a.download = `${(char.name || 'karakter').replace(/[^a-zA-Z0-9çğıöşüÇĞİÖŞÜ_-]/g, '_')}-PolyVibe.json`;
         a.click();
         setTimeout(() => URL.revokeObjectURL(url), 1000);
-        showToast('💾 Karakter kartı indirildi! Arkadaşına dosya olarak atabilirsin.', 'success');
+        showToast('💾 Karakter kartı indirildi!', 'success');
       };
     }
 
@@ -3811,7 +3448,6 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
             </div>
           </div>
 
-          <!-- Category Pills -->
           <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1">
             ${CATEGORIES.map(cat => {
               const active = state.selectedCategory === cat;
@@ -3819,7 +3455,6 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
             }).join('')}
           </div>
 
-          <!-- Character Grid -->
           ${filtered.length === 0 ? `
             <div class="rounded-3xl bg-white/[0.04] border border-white/10 p-10 text-center space-y-3">
               <div class="text-3xl">✨</div>
@@ -3875,51 +3510,27 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
           }
         };
       }
-      const impBtn = document.getElementById('disc-import-char');
-      if (impBtn) impBtn.onclick = openImportCharacterModal;
-
-      const newBtn = document.getElementById('disc-new-char');
-      if (newBtn) newBtn.onclick = () => { resetStudioDraft(); switchTab('create'); };
-
-      const resetBtn = document.getElementById('disc-reset-filter');
-      if (resetBtn) resetBtn.onclick = () => { state.selectedCategory = 'Tümü'; state.searchQuery = ''; renderDiscoverView(); };
+      document.getElementById('disc-import-char')?.addEventListener('click', openImportCharacterModal);
+      document.getElementById('disc-new-char')?.addEventListener('click', () => { resetStudioDraft(); switchTab('create'); });
+      document.getElementById('disc-reset-filter')?.addEventListener('click', () => { state.selectedCategory = 'Tümü'; state.searchQuery = ''; renderDiscoverView(); });
 
       main.querySelectorAll('.cat-pill').forEach(btn => {
-        btn.onclick = () => {
-          state.selectedCategory = btn.dataset.cat;
-          renderDiscoverView();
-        };
+        btn.onclick = () => { state.selectedCategory = btn.dataset.cat; renderDiscoverView(); };
       });
-
       main.querySelectorAll('.card-share-btn').forEach(btn => {
-        btn.onclick = (e) => {
-          e.stopPropagation();
-          openShareCharacterModal(btn.dataset.shareId);
-        };
+        btn.onclick = (e) => { e.stopPropagation(); openShareCharacterModal(btn.dataset.shareId); };
       });
-
       main.querySelectorAll('.card-like-btn').forEach(btn => {
-        btn.onclick = (e) => {
-          e.stopPropagation();
-          toggleFavorite(btn.dataset.likeId);
-        };
+        btn.onclick = (e) => { e.stopPropagation(); toggleFavorite(btn.dataset.likeId); };
       });
-
       main.querySelectorAll('.card-edit-btn').forEach(btn => {
-        btn.onclick = (e) => {
-          e.stopPropagation();
-          startEditingCharacter(btn.dataset.editId);
-        };
+        btn.onclick = (e) => { e.stopPropagation(); startEditingCharacter(btn.dataset.editId); };
       });
-
       main.querySelectorAll('.char-card').forEach(card => {
         card.onclick = () => openChat(card.dataset.charId);
       });
     }
 
-    /* =========================================================================
-       12. CHATS LIST VIEW
-       ========================================================================= */
     function renderChatsView() {
       const main = document.getElementById('main-view');
       if (!main) return;
@@ -3942,7 +3553,6 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
               <p class="text-xs text-gray-400">Tüm konuşmaların otomatik kaydedilir</p>
             </div>
           </div>
-
           ${items.length === 0 ? `
             <div class="rounded-3xl bg-white/[0.04] border border-white/10 p-10 text-center space-y-3">
               <div class="text-3xl">💬</div>
@@ -3953,7 +3563,7 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
             <div class="space-y-2.5">
               ${items.map(({ char, msgs, last }) => `
                 <div data-open-chat="${escapeHtml(char.id)}" class="chat-list-item flex items-center gap-3 p-3 rounded-2xl bg-white/[0.05] hover:bg-white/[0.09] border border-white/10 cursor-pointer transition">
-                  <img src="${escapeHtml(char.avatar)}" class="w-13 h-13 w-12 h-12 rounded-2xl object-cover bg-black/50 border border-white/15 shrink-0" />
+                  <img src="${escapeHtml(char.avatar)}" class="w-12 h-12 rounded-2xl object-cover bg-black/50 border border-white/15 shrink-0" />
                   <div class="min-w-0 flex-1">
                     <div class="flex items-center justify-between gap-2">
                       <span class="font-extrabold text-sm text-white truncate">${escapeHtml(char.name)}</span>
@@ -3968,16 +3578,12 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
         </div>
       `;
 
-      const goBtn = document.getElementById('go-disc-btn');
-      if (goBtn) goBtn.onclick = () => switchTab('discover');
+      document.getElementById('go-disc-btn')?.addEventListener('click', () => switchTab('discover'));
       main.querySelectorAll('.chat-list-item').forEach(el => {
         el.onclick = () => openChat(el.dataset.openChat);
       });
     }
 
-    /* =========================================================================
-       13. CHARACTER & STORY STUDIO (CREATE / EDIT / UNLIMITED CAST / IMAGE UPLOAD)
-       ========================================================================= */
     function syncStudioInputsFromDOM() {
       const nameEl = document.getElementById('st-name');
       if (!nameEl) return;
@@ -4049,7 +3655,6 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
           ` : ''}
 
           <div class="grid grid-cols-1 md:grid-cols-12 gap-5">
-            <!-- Left: Avatar / 4K Visual Uploader & AI Generator -->
             <div class="md:col-span-5 space-y-3">
               <div id="st-drop-zone" class="relative aspect-[3/4] rounded-3xl bg-[#090914] border-2 border-dashed border-white/15 overflow-hidden flex flex-col items-center justify-center text-center p-3 transition">
                 ${s.avatar
@@ -4063,7 +3668,6 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
                 <input id="st-avatar-file-overlay" type="file" accept="image/*" class="absolute inset-0 w-full h-full opacity-0 cursor-pointer" title="Galeriden Görsel Seç" />
               </div>
 
-              <!-- Upload / Paste / Link / Clear buttons -->
               <div class="grid grid-cols-3 gap-2">
                 <label class="relative overflow-hidden py-2 px-2 rounded-xl bg-white/[0.08] hover:bg-white/15 border border-white/10 text-xs font-bold text-white text-center cursor-pointer">
                   <span>📁 Galeri</span>
@@ -4073,7 +3677,6 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
                 <button id="st-link-img" type="button" class="py-2 px-2 rounded-xl bg-white/[0.08] hover:bg-white/15 border border-white/10 text-xs font-bold text-white">🔗 Link</button>
               </div>
 
-              <!-- AI Visual Style Picker -->
               <div class="rounded-2xl bg-white/[0.04] border border-white/10 p-3 space-y-2.5">
                 <div class="text-[11px] font-bold text-gray-300">AI Görsel Çizim Tarzı</div>
                 <div class="flex flex-wrap gap-1.5">
@@ -4087,7 +3690,6 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
               </div>
             </div>
 
-            <!-- Right: Character & Story Form -->
             <div class="md:col-span-7 space-y-3.5">
               <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
@@ -4108,13 +3710,10 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
               </div>
 
               <div>
-                <div class="flex items-center justify-between">
-                  <label class="text-[11px] font-bold text-gray-400">🎨 Dış Görünüm (AI görsel için)</label>
-                </div>
+                <label class="text-[11px] font-bold text-gray-400">🎨 Dış Görünüm (AI görsel için)</label>
                 <textarea id="st-visual" rows="2" placeholder="Örn: Uzun siyah saçlı, mor gözlü, gece sahilinde duran modern anime kızı..." class="mt-1 w-full px-3.5 py-2.5 rounded-xl bg-white/[0.06] border border-white/10 text-xs text-white focus:outline-none focus:border-violet-400 resize-none">${escapeHtml(s.visualDesc)}</textarea>
               </div>
 
-              <!-- Personality vs Full Story Toggle -->
               <div class="rounded-2xl bg-white/[0.04] border border-white/10 p-3 space-y-2.5">
                 <div class="flex items-center gap-2">
                   <button id="st-mode-pers" type="button" class="flex-1 py-2 rounded-xl text-xs font-extrabold transition ${!s.useStoryMode ? 'bg-violet-600 text-white' : 'bg-black/40 text-gray-400 hover:text-white'}">🧠 Karakter Kişiliği</button>
@@ -4123,11 +3722,10 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
                 ${!s.useStoryMode ? `
                   <textarea id="st-personality" rows="3" placeholder="Karakterin kişiliği, konuşma tarzı, sırları ve sana nasıl davrandığı..." class="w-full px-3 py-2 rounded-xl bg-black/40 border border-white/10 text-xs text-white focus:outline-none focus:border-violet-400">${escapeHtml(s.personality)}</textarea>
                 ` : `
-                  <textarea id="st-storyplot" rows="4" placeholder="Tüm hikayeyi veya senaryoyu buraya yaz... (Örn: Sevgilini başkasıyla yakaladığın an, mekan, olayın geçmişi ve çatışma...)" class="w-full px-3 py-2 rounded-xl bg-black/40 border border-white/10 text-xs text-white focus:outline-none focus:border-fuchsia-400">${escapeHtml(s.storyPlot)}</textarea>
+                  <textarea id="st-storyplot" rows="4" placeholder="Tüm hikayeyi veya senaryoyu buraya yaz..." class="w-full px-3 py-2 rounded-xl bg-black/40 border border-white/10 text-xs text-white focus:outline-none focus:border-fuchsia-400">${escapeHtml(s.storyPlot)}</textarea>
                 `}
               </div>
 
-              <!-- Unlimited Extra Characters Section -->
               <div class="rounded-2xl bg-white/[0.04] border border-white/10 p-3 space-y-2.5">
                 <div class="flex items-center justify-between">
                   <div>
@@ -4155,7 +3753,6 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
                 <textarea id="st-greeting" rows="2" placeholder="Örn: *Kapı açıldığında gözleri şaşkınlıkla büyür.* {{user}}?! Senin burada ne işin var?" class="mt-1 w-full px-3.5 py-2 rounded-xl bg-white/[0.06] border border-white/10 text-xs text-white focus:outline-none focus:border-violet-400">${escapeHtml(s.greeting)}</textarea>
               </div>
 
-              <!-- Voice & Toggles -->
               <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 rounded-2xl bg-white/[0.04] border border-white/10 p-3">
                 <div class="space-y-1">
                   <div class="flex items-center justify-between text-[11px] text-gray-300">
@@ -4188,7 +3785,6 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
         </div>
       `;
 
-      // Bind file inputs (gallery + overlay + import)
       const handleImgInput = (e) => {
         const f = e.target.files?.[0];
         e.target.value = '';
@@ -4197,7 +3793,6 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
       document.getElementById('st-avatar-file-overlay')?.addEventListener('change', handleImgInput);
       document.getElementById('st-avatar-file-btn')?.addEventListener('change', handleImgInput);
 
-      // Drag & Drop on preview box
       const dz = document.getElementById('st-drop-zone');
       if (dz) {
         dz.ondragover = (e) => { e.preventDefault(); dz.classList.add('drop-active'); };
@@ -4210,14 +3805,11 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
         };
       }
 
-      // Import JSON or Image
       document.getElementById('st-import-any')?.addEventListener('change', async (e) => {
         const f = e.target.files?.[0];
         e.target.value = '';
         if (!f) return;
-        if (f.type.startsWith('image/')) {
-          return applyStudioAvatarFile(f);
-        }
+        if (f.type.startsWith('image/')) return applyStudioAvatarFile(f);
         try {
           const obj = JSON.parse(await f.text());
           if (obj && obj.name) {
@@ -4242,7 +3834,6 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
         }
       });
 
-      // Clipboard Paste Image/URL
       const pasteBtn = document.getElementById('st-paste-img');
       if (pasteBtn) {
         pasteBtn.onclick = async () => {
@@ -4271,7 +3862,6 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
         };
       }
 
-      // Link modal
       const linkBtn = document.getElementById('st-link-img');
       if (linkBtn) {
         linkBtn.onclick = () => {
@@ -4298,24 +3888,16 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
         };
       }
 
-      // Quick edit own characters
       main.querySelectorAll('.quick-edit-pill').forEach(btn => {
         btn.onclick = () => startEditingCharacter(btn.dataset.quickEdit);
       });
 
-      const cancelEdit = document.getElementById('st-cancel-edit');
-      if (cancelEdit) cancelEdit.onclick = () => { resetStudioDraft(); renderCreateView(); };
+      document.getElementById('st-cancel-edit')?.addEventListener('click', () => { resetStudioDraft(); renderCreateView(); });
 
-      // Avatar style buttons
       main.querySelectorAll('.av-style-btn').forEach(btn => {
-        btn.onclick = () => {
-          syncStudioInputsFromDOM();
-          state.studio.avatarStyle = btn.dataset.avStyle;
-          renderCreateView();
-        };
+        btn.onclick = () => { syncStudioInputsFromDOM(); state.studio.avatarStyle = btn.dataset.avStyle; renderCreateView(); };
       });
 
-      // AI Avatar Generate
       const genBtn = document.getElementById('st-gen-avatar-btn');
       if (genBtn) {
         genBtn.onclick = async () => {
@@ -4334,19 +3916,9 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
         };
       }
 
-      // Personality vs Story toggle
-      document.getElementById('st-mode-pers').onclick = () => {
-        syncStudioInputsFromDOM();
-        state.studio.useStoryMode = false;
-        renderCreateView();
-      };
-      document.getElementById('st-mode-story').onclick = () => {
-        syncStudioInputsFromDOM();
-        state.studio.useStoryMode = true;
-        renderCreateView();
-      };
+      document.getElementById('st-mode-pers').onclick = () => { syncStudioInputsFromDOM(); state.studio.useStoryMode = false; renderCreateView(); };
+      document.getElementById('st-mode-story').onclick = () => { syncStudioInputsFromDOM(); state.studio.useStoryMode = true; renderCreateView(); };
 
-      // Unlimited Extra Characters handlers
       document.getElementById('st-add-extra-char').onclick = () => {
         syncStudioInputsFromDOM();
         state.studio.extraChars.push({ name: '', role: '', personality: '' });
@@ -4360,14 +3932,9 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
         };
       });
       main.querySelectorAll('.ec-del-btn').forEach(btn => {
-        btn.onclick = () => {
-          syncStudioInputsFromDOM();
-          state.studio.extraChars.splice(Number(btn.dataset.ecDel), 1);
-          renderCreateView();
-        };
+        btn.onclick = () => { syncStudioInputsFromDOM(); state.studio.extraChars.splice(Number(btn.dataset.ecDel), 1); renderCreateView(); };
       });
 
-      // Test voice
       document.getElementById('st-test-voice').onclick = () => {
         syncStudioInputsFromDOM();
         speakText(`Merhaba, ben ${state.studio.name || 'yeni karakterin'}. Tanıştığımıza memnun oldum!`, {
@@ -4376,11 +3943,8 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
         });
       };
 
-      // Delete button if editing
-      const delBtn = document.getElementById('studio-delete-btn');
-      if (delBtn) delBtn.onclick = () => confirmDeleteCharacter(state.studio.editingId);
+      document.getElementById('studio-delete-btn')?.addEventListener('click', () => confirmDeleteCharacter(state.studio.editingId));
 
-      // Save & Start Chat
       const saveBtn = document.getElementById('studio-save-btn');
       if (saveBtn) {
         saveBtn.onclick = async () => {
@@ -4450,9 +4014,6 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
       }
     }
 
-    /* =========================================================================
-       14. LIVE ONLINE LOBBY VIEW
-       ========================================================================= */
     function renderLobbyView() {
       const main = document.getElementById('main-view');
       if (!main) return;
@@ -4557,9 +4118,6 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
       };
     }
 
-    /* =========================================================================
-       15. PROFILE & SETTINGS VIEW (GOOGLE ACCOUNT + API + BACKUP + EDIT OWN CHARS)
-       ========================================================================= */
     function renderProfileView() {
       const main = document.getElementById('main-view');
       if (!main) return;
@@ -4569,7 +4127,6 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
         <div class="max-w-3xl mx-auto space-y-4 pb-10">
           <h1 class="text-xl font-black text-white">⚙️ Profil & Ayarlar</h1>
 
-          <!-- Google Account Card -->
           <div class="rounded-3xl bg-white/[0.05] border border-white/10 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div class="flex items-center gap-3.5 min-w-0">
               ${state.user?.photoURL
@@ -4590,7 +4147,6 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
             </div>
           </div>
 
-          <!-- Persona & AI Settings -->
           <div class="rounded-3xl bg-white/[0.05] border border-white/10 p-4 space-y-3">
             <div class="text-sm font-extrabold text-white">👤 Sohbet İsmim & Yapay Zeka</div>
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -4654,7 +4210,6 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
             <button id="prof-save-btn" type="button" class="px-5 py-2.5 rounded-xl bg-violet-600 hover:bg-violet-500 text-xs font-extrabold text-white">💾 Ayarları Kaydet</button>
           </div>
 
-          <!-- Own Editable Characters -->
           ${myChars.length ? `
             <div class="rounded-3xl bg-white/[0.05] border border-white/10 p-4 space-y-3">
               <div class="text-sm font-extrabold text-white">🎨 Oluşturduğun Karakterler (${myChars.length})</div>
@@ -4674,7 +4229,6 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
             </div>
           ` : ''}
 
-          <!-- Export / Backup -->
           <div class="rounded-3xl bg-white/[0.05] border border-white/10 p-4 space-y-3">
             <div class="text-sm font-extrabold text-white">💾 Uygulama & Veri Yedeği</div>
             <div class="flex flex-wrap gap-2">
@@ -4726,12 +4280,8 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
         showToast('✅ Ayarlar kaydedildi ve bulut odası güncellendi!', 'success');
       };
 
-      main.querySelectorAll('.prof-edit-btn').forEach(b => {
-        b.onclick = () => startEditingCharacter(b.dataset.profEdit);
-      });
-      main.querySelectorAll('.prof-del-btn').forEach(b => {
-        b.onclick = () => confirmDeleteCharacter(b.dataset.profDel);
-      });
+      main.querySelectorAll('.prof-edit-btn').forEach(b => { b.onclick = () => startEditingCharacter(b.dataset.profEdit); });
+      main.querySelectorAll('.prof-del-btn').forEach(b => { b.onclick = () => confirmDeleteCharacter(b.dataset.profDel); });
 
       document.getElementById('prof-export-backup').onclick = () => {
         const blob = new Blob([JSON.stringify(getSnapshot(), null, 2)], { type: 'application/json' });
@@ -4759,14 +4309,12 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
       };
     }
 
-    /* =========================================================================
-       16. IMMERSIVE CHAT ENGINE (4K CRISP BG + MULTI-CHAR SPEAKER BAR + MODALS)
-       ========================================================================= */
     function openChat(charId) {
       const char = getCharacterById(charId);
       if (!char) return showToast('Karakter bulunamadı.', 'error');
 
       state.activeCharId = charId;
+      state.isGenerating = false;
       state.isPeekMode = false;
       if (!Array.isArray(state.chats[charId]) || state.chats[charId].length === 0) {
         state.chats[charId] = [{
@@ -4800,6 +4348,7 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
 
     function closeChat() {
       state.activeCharId = null;
+      state.isGenerating = false;
       document.getElementById('chat-overlay')?.classList.add('hidden');
       document.getElementById('mode-popover')?.classList.add('hidden');
       renderActiveTab();
@@ -4897,9 +4446,7 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
 
       box.scrollTop = box.scrollHeight;
 
-      box.querySelectorAll('.scene-img-click').forEach(img => {
-        img.onclick = () => openLightbox(img.src);
-      });
+      box.querySelectorAll('.scene-img-click').forEach(img => { img.onclick = () => openLightbox(img.src); });
       box.querySelectorAll('.msg-speak-btn').forEach(btn => {
         btn.onclick = () => {
           const msg = msgs[Number(btn.dataset.speakMsg)];
@@ -4988,25 +4535,33 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
       try {
         const reply = await generateAIReply(char, state.chats[cid], state.settings.chatMode, isContinue, forcedSpeaker);
         if (state.activeCharId !== cid) return;
+        state.chats[cid] = state.chats[cid] || [];
         state.chats[cid].push({
           id: 'm_' + Date.now(),
           role: 'model',
-          text: reply,
+          text: reply || generateLocalSmartReply(char, state.chats[cid], state.settings.chatMode, isContinue, forcedSpeaker),
           ts: Date.now()
         });
         bumpGlobalStat(cid, 'messages', 1);
         scheduleSave();
       } catch (err) {
-        showToast('Yanıt oluşturulamadı: ' + (err.message || 'Hata'), 'error');
+        if (state.activeCharId === cid) {
+          state.chats[cid] = state.chats[cid] || [];
+          state.chats[cid].push({
+            id: 'm_' + Date.now(),
+            role: 'model',
+            text: generateLocalSmartReply(char, state.chats[cid], state.settings.chatMode, isContinue, forcedSpeaker),
+            ts: Date.now()
+          });
+          scheduleSave();
+        }
+        showToast('Yanıt yedek motordan verildi: ' + (err.message || 'Hata'), 'info');
       } finally {
         state.isGenerating = false;
-        renderMessages();
+        if (state.activeCharId === cid) renderMessages();
       }
     }
 
-    /* =========================================================================
-       17. CHAT MODALS (STORY & CAST, MEMORY, SCENE, PERSONA, MENU)
-       ========================================================================= */
     function openStoryCastModal() {
       const char = getCharacterById(state.activeCharId);
       if (!char) return;
@@ -5048,20 +4603,14 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
         `);
 
         document.getElementById('m-close').onclick = closeModal;
-        const sync = () => {
-          draftPlot = document.getElementById('m-story-plot')?.value || '';
-        };
+        const sync = () => { draftPlot = document.getElementById('m-story-plot')?.value || ''; };
         document.querySelectorAll('.mc-inp').forEach(inp => {
           inp.oninput = () => { draftCast[Number(inp.dataset.ci)][inp.dataset.cf] = inp.value; };
         });
         document.querySelectorAll('.mc-del').forEach(btn => {
           btn.onclick = () => { sync(); draftCast.splice(Number(btn.dataset.cd), 1); renderInner(); };
         });
-        document.getElementById('m-add-cast').onclick = () => {
-          sync();
-          draftCast.push({ name: '', role: '', personality: '' });
-          renderInner();
-        };
+        document.getElementById('m-add-cast').onclick = () => { sync(); draftCast.push({ name: '', role: '', personality: '' }); renderInner(); };
         document.getElementById('m-save-story').onclick = async () => {
           sync();
           const cleaned = draftCast.filter(c => (c.name || '').trim() || (c.personality || '').trim());
@@ -5110,11 +4659,7 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
           renderInner();
         };
         document.querySelectorAll('.mem-del').forEach(b => {
-          b.onclick = () => {
-            state.memories[cid].splice(Number(b.dataset.mi), 1);
-            scheduleSave();
-            renderInner();
-          };
+          b.onclick = () => { state.memories[cid].splice(Number(b.dataset.mi), 1); scheduleSave(); renderInner(); };
         });
       };
       renderInner();
@@ -5183,17 +4728,14 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
             <h3 class="text-sm font-extrabold text-white">⋮ Sohbet Seçenekleri</h3>
             <button id="m-close" type="button" class="text-gray-400 hover:text-white font-bold">✕</button>
           </div>
-
           <div class="space-y-2">
             ${editable ? `<button id="cm-edit-char" type="button" class="w-full py-2.5 px-3.5 rounded-xl bg-violet-600/25 hover:bg-violet-600/45 border border-violet-400/30 text-left text-xs font-bold text-white">✏️ Karakteri Düzenle</button>` : ''}
             <button id="cm-share-char" type="button" class="w-full py-2.5 px-3.5 rounded-xl bg-cyan-600/25 hover:bg-cyan-600/45 border border-cyan-400/30 text-left text-xs font-bold text-white">📤 Karakteri Arkadaşına Gönder / Yayınla</button>
             <button id="cm-story" type="button" class="w-full py-2.5 px-3.5 rounded-xl bg-white/[0.06] hover:bg-white/15 text-left text-xs font-bold text-white">👥 Hikaye Yaz & Ek Karakter Ekle</button>
-
             <label class="relative overflow-hidden block w-full py-2.5 px-3.5 rounded-xl bg-white/[0.06] hover:bg-white/15 text-left text-xs font-bold text-white cursor-pointer">
               <span>🖼️ Karakter / Arka Plan Görselini Değiştir</span>
               <input id="cm-change-bg" type="file" accept="image/*" class="absolute inset-0 w-full h-full opacity-0 cursor-pointer" />
             </label>
-
             <div class="p-3 rounded-xl bg-black/40 border border-white/10 space-y-2">
               <div class="flex items-center justify-between text-xs font-bold text-gray-200">
                 <span>📐 Arka Plan Sığdırma</span>
@@ -5208,7 +4750,6 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
                 <input id="cm-candid" type="checkbox" ${state.settings.candidAI ? 'checked' : ''} class="accent-violet-500" />
               </label>
             </div>
-
             <button id="cm-persona" type="button" class="w-full py-2.5 px-3.5 rounded-xl bg-white/[0.06] hover:bg-white/15 text-left text-xs font-bold text-white">👤 İsmimi Değiştir (${escapeHtml(state.persona.name)})</button>
             <button id="cm-reset" type="button" class="w-full py-2.5 px-3.5 rounded-xl bg-rose-600/20 hover:bg-rose-600/40 text-left text-xs font-bold text-rose-200">🔄 Sohbeti Sıfırla</button>
           </div>
@@ -5216,12 +4757,8 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
       `);
 
       document.getElementById('m-close').onclick = closeModal;
-      const editBtn = document.getElementById('cm-edit-char');
-      if (editBtn) editBtn.onclick = () => { closeModal(); startEditingCharacter(char.id); };
-
-      const shareBtn = document.getElementById('cm-share-char');
-      if (shareBtn) shareBtn.onclick = () => { closeModal(); openShareCharacterModal(char.id); };
-
+      document.getElementById('cm-edit-char')?.addEventListener('click', () => { closeModal(); startEditingCharacter(char.id); });
+      document.getElementById('cm-share-char')?.addEventListener('click', () => { closeModal(); openShareCharacterModal(char.id); });
       document.getElementById('cm-story').onclick = () => { closeModal(); openStoryCastModal(); };
 
       document.getElementById('cm-change-bg').onchange = async (e) => {
@@ -5297,11 +4834,7 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
       };
     }
 
-    /* =========================================================================
-       18. GLOBAL EVENT BINDINGS & APP BOOTSTRAP
-       ========================================================================= */
     function bindGlobalEvents() {
-      // Auth Gate bindings
       document.getElementById('btn-google-oauth').onclick = triggerGoogleOAuth;
       document.getElementById('btn-google-manual-go').onclick = () => {
         const nm = (document.getElementById('auth-name').value || '').trim();
@@ -5326,7 +4859,6 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
       };
       document.getElementById('auth-download-html').onclick = downloadAppAsHtml;
 
-      // Navigation bindings
       document.querySelectorAll('.nav-btn, .nav-btn-m').forEach(btn => {
         btn.onclick = () => switchTab(btn.dataset.tab);
       });
@@ -5335,7 +4867,6 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
       document.getElementById('desk-user-card').onclick = () => switchTab('profile');
       document.getElementById('mob-user-btn').onclick = () => switchTab('profile');
 
-      // Chat overlay bindings
       document.getElementById('chat-back-btn').onclick = closeChat;
       document.getElementById('chat-char-avatar').onclick = () => {
         const c = getCharacterById(state.activeCharId);
@@ -5346,13 +4877,9 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
       document.getElementById('chat-unpeek-btn').onclick = () => setPeekMode(false);
       document.getElementById('chat-menu-btn').onclick = openChatMenuModal;
 
-      // Mode Popover
       const modeBtn = document.getElementById('chat-mode-btn');
       const modePop = document.getElementById('mode-popover');
-      modeBtn.onclick = (e) => {
-        e.stopPropagation();
-        modePop.classList.toggle('hidden');
-      };
+      modeBtn.onclick = (e) => { e.stopPropagation(); modePop.classList.toggle('hidden'); };
       document.querySelectorAll('.mode-opt').forEach(opt => {
         opt.onclick = () => {
           state.settings.chatMode = opt.dataset.mode;
@@ -5363,12 +4890,9 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
         };
       });
       document.addEventListener('click', (e) => {
-        if (modePop && !modePop.contains(e.target) && e.target !== modeBtn) {
-          modePop.classList.add('hidden');
-        }
+        if (modePop && !modePop.contains(e.target) && e.target !== modeBtn) modePop.classList.add('hidden');
       });
 
-      // Chat Composer & Quick Actions
       document.getElementById('chat-send-btn').onclick = handleSendMessage;
       const chatInp = document.getElementById('chat-input');
       chatInp.oninput = () => {
@@ -5376,10 +4900,7 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
         chatInp.style.height = Math.min(chatInp.scrollHeight, 112) + 'px';
       };
       chatInp.onkeydown = (e) => {
-        if (e.key === 'Enter' && !e.shiftKey) {
-          e.preventDefault();
-          handleSendMessage();
-        }
+        if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); handleSendMessage(); }
       };
 
       document.getElementById('btn-insert-action').onclick = () => {
@@ -5409,55 +4930,35 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
         `;
         document.getElementById('close-ideas').onclick = () => bar.classList.add('hidden');
         bar.querySelectorAll('.idea-pick').forEach(b => {
-          b.onclick = () => {
-            chatInp.value = b.textContent;
-            chatInp.focus();
-            bar.classList.add('hidden');
-          };
+          b.onclick = () => { chatInp.value = b.textContent; chatInp.focus(); bar.classList.add('hidden'); };
         });
       };
 
-      // Global paste image when in Create Studio
       window.addEventListener('paste', (e) => {
         if (state.activeTab !== 'create' || state.activeCharId) return;
         const items = e.clipboardData?.items || [];
         for (const item of items) {
           if (item.type && item.type.startsWith('image/')) {
             const file = item.getAsFile();
-            if (file) {
-              e.preventDefault();
-              applyStudioAvatarFile(file);
-              return;
-            }
+            if (file) { e.preventDefault(); applyStudioAvatarFile(file); return; }
           }
         }
       });
 
-      // Modal & Lightbox backdrops
-      document.getElementById('modal-root').onclick = (e) => {
-        if (e.target.id === 'modal-root') closeModal();
-      };
+      document.getElementById('modal-root').onclick = (e) => { if (e.target.id === 'modal-root') closeModal(); };
       document.getElementById('lightbox-close').onclick = closeLightbox;
-      document.getElementById('lightbox-root').onclick = (e) => {
-        if (e.target.id === 'lightbox-root') closeLightbox();
-      };
+      document.getElementById('lightbox-root').onclick = (e) => { if (e.target.id === 'lightbox-root') closeLightbox(); };
 
-      // Swipe from left edge to close chat on mobile
       let touchStartX = 0;
       const overlay = document.getElementById('chat-overlay');
-      overlay.addEventListener('touchstart', e => {
-        touchStartX = e.touches?.[0]?.clientX || 0;
-      }, { passive: true });
+      overlay.addEventListener('touchstart', e => { touchStartX = e.touches?.[0]?.clientX || 0; }, { passive: true });
       overlay.addEventListener('touchend', e => {
         const endX = e.changedTouches?.[0]?.clientX || 0;
         if (touchStartX < 28 && endX - touchStartX > 95) closeChat();
       }, { passive: true });
 
       window.addEventListener('beforeunload', () => {
-        if (saveTimer) {
-          clearTimeout(saveTimer);
-          persistAll();
-        }
+        if (saveTimer) { clearTimeout(saveTimer); persistAll(); }
       });
     }
 
