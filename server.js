@@ -8,6 +8,8 @@ const PORT = process.env.PORT || 3000;
 const DATA_FILE = path.join(__dirname, 'polyvibe-data.json');
 const ADMIN_PASS = process.env.ADMIN_PASS || 'polyvibe-admin';
 const GEMINI_API_KEY = process.env.GEMINI_API_KEY || '';
+const GOOGLE_CSE_API_KEY = process.env.GOOGLE_CSE_API_KEY || '';
+const GOOGLE_CSE_CX = process.env.GOOGLE_CSE_CX || '';
 const GEMINI_TEXT_MODELS = ['gemini-2.5-flash', 'gemini-2.0-flash', 'gemini-1.5-flash'];
 
 app.use(cors());
@@ -188,10 +190,11 @@ app.post('/api/ai/chat', async (req, res) => {
   if (!apiKey) {
     return res.status(503).json({ error: 'Sunucuda GEMINI_API_KEY tanımlı değil' });
   }
-  const { systemInstruction, contents } = req.body || {};
+  const { systemInstruction, contents, maxOutputTokens } = req.body || {};
   if (!Array.isArray(contents) || contents.length === 0) {
     return res.status(400).json({ error: 'Geçersiz sohbet içeriği' });
   }
+  const safeMaxTokens = Math.min(1600, Math.max(180, Number(maxOutputTokens) || 900));
 
   let lastError = 'Gemini yanıt vermedi';
   for (const model of GEMINI_TEXT_MODELS) {
@@ -206,7 +209,7 @@ app.post('/api/ai/chat', async (req, res) => {
           generationConfig: {
             temperature: 0.92,
             topP: 0.95,
-            maxOutputTokens: 900
+            maxOutputTokens: safeMaxTokens
           }
         })
       }, 14000);
@@ -279,6 +282,141 @@ app.post('/api/ai/image', async (req, res) => {
   } catch {}
 
   res.status(502).json({ error: 'Görsel üretilemedi' });
+});
+
+/* ==================== WEB / GOOGLE IMAGE SEARCH & PROXY ==================== */
+function normalizeImageQuery(raw) {
+  return String(raw || '')
+    .replace(/[*_`#\[\]{}()]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 140);
+}
+
+function isSafeExternalImageUrl(rawUrl) {
+  try {
+    const u = new URL(rawUrl);
+    if (!['http:', 'https:'].includes(u.protocol)) return false;
+    const h = u.hostname.toLowerCase();
+    if (
+      h === 'localhost' ||
+      h === '127.0.0.1' ||
+      h === '::1' ||
+      h.startsWith('10.') ||
+      h.startsWith('192.168.') ||
+      /^172\.(1[6-9]|2\d|3[0-1])\./.test(h)
+    ) {
+      return false;
+    }
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+app.get('/api/images/search', async (req, res) => {
+  const query = normalizeImageQuery(req.query.q);
+  const limit = Math.min(16, Math.max(4, Number(req.query.limit) || 12));
+  if (!query) return res.status(400).json({ error: 'Arama sorgusu boş' });
+
+  const results = [];
+  const seen = new Set();
+  const pushResult = (item) => {
+    if (!item?.url || seen.has(item.url) || !isSafeExternalImageUrl(item.url)) return;
+    seen.add(item.url);
+    results.push(item);
+  };
+
+  // 1) Google Custom Search Image API (varsa doğrudan Google sonuçları)
+  if (GOOGLE_CSE_API_KEY && GOOGLE_CSE_CX) {
+    try {
+      const gUrl = `https://www.googleapis.com/customsearch/v1?key=${encodeURIComponent(GOOGLE_CSE_API_KEY)}&cx=${encodeURIComponent(GOOGLE_CSE_CX)}&searchType=image&safe=medium&num=${Math.min(10, limit)}&q=${encodeURIComponent(query)}`;
+      const r = await fetchWithTimeout(gUrl, {}, 9000);
+      if (r.ok) {
+        const d = await r.json();
+        for (const it of (d.items || [])) {
+          pushResult({
+            title: it.title || query,
+            url: it.link,
+            thumb: it.image?.thumbnailLink || it.link,
+            source: 'Google'
+          });
+        }
+      }
+    } catch {}
+  }
+
+  // 2) Openverse (ücretsiz açık web görsel araması)
+  if (results.length < limit) {
+    try {
+      const ovUrl = `https://api.openverse.org/v1/images/?q=${encodeURIComponent(query)}&page_size=${limit}`;
+      const r = await fetchWithTimeout(ovUrl, {
+        headers: { 'User-Agent': 'PolyVibe/1.0' }
+      }, 8000);
+      if (r.ok) {
+        const d = await r.json();
+        for (const it of (d.results || [])) {
+          if (!it?.url) continue;
+          pushResult({
+            title: it.title || query,
+            url: it.url,
+            thumb: it.thumbnail || it.url,
+            source: it.source || 'Web'
+          });
+        }
+      }
+    } catch {}
+  }
+
+  // 3) Wikimedia Commons (gerçek fotoğraf & illüstrasyon araması)
+  if (results.length < limit) {
+    try {
+      const wmUrl = `https://commons.wikimedia.org/w/api.php?action=query&generator=search&gsrnamespace=6&gsrsearch=${encodeURIComponent(query)}&gsrlimit=${limit}&prop=imageinfo&iiprop=url|mime&iiurlwidth=720&format=json`;
+      const r = await fetchWithTimeout(wmUrl, {
+        headers: { 'User-Agent': 'PolyVibe/1.0' }
+      }, 8000);
+      if (r.ok) {
+        const d = await r.json();
+        const pages = Object.values(d?.query?.pages || {});
+        for (const p of pages) {
+          const info = p?.imageinfo?.[0];
+          const mime = String(info?.mime || '').toLowerCase();
+          if (!info?.url || !/^image\/(jpeg|jpg|png|webp)$/.test(mime)) continue;
+          pushResult({
+            title: String(p.title || query).replace(/^File:/i, ''),
+            url: info.thumburl || info.url,
+            thumb: info.thumburl || info.url,
+            source: 'Wikimedia'
+          });
+        }
+      }
+    } catch {}
+  }
+
+  res.json({ query, results: results.slice(0, limit) });
+});
+
+app.get('/api/images/proxy', async (req, res) => {
+  const target = String(req.query.url || '').trim();
+  if (!isSafeExternalImageUrl(target)) {
+    return res.status(400).json({ error: 'Geçersiz görsel adresi' });
+  }
+  try {
+    const r = await fetchWithTimeout(target, {
+      headers: { 'User-Agent': 'Mozilla/5.0 PolyVibe/1.0' }
+    }, 10000);
+    if (!r.ok) return res.status(502).json({ error: 'Görsel indirilemedi' });
+    const ct = String(r.headers.get('content-type') || 'image/jpeg');
+    if (!ct.toLowerCase().startsWith('image/')) {
+      return res.status(400).json({ error: 'Hedef bir görsel değil' });
+    }
+    const buf = Buffer.from(await r.arrayBuffer());
+    res.setHeader('Content-Type', ct);
+    res.setHeader('Cache-Control', 'public, max-age=3600');
+    res.send(buf);
+  } catch {
+    res.status(502).json({ error: 'Görsel vekil hatası' });
+  }
 });
 
 /* ==================== ADMIN API & DASHBOARD ==================== */
