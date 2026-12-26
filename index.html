@@ -2852,14 +2852,34 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
         }
       }
 
-      try {
-        const contents = normalizeGeminiContents(history, isContinue, forcedSpeaker);
-        return await callGeminiText(systemInstruction, contents, state.settings.geminiApiKey || '');
-      } catch {
-        state.liveAiMode = 'local';
-        updateUserChrome();
-        return generateLocalSmartReply(char, history, modeId, isContinue, forcedSpeaker);
+     const contents = normalizeGeminiContents(history, isContinue, forcedSpeaker);
+
+  const serverBase = getBackendServerUrl();
+  if (serverBase && !state.settings.geminiApiKey) {
+    try {
+      const r = await withTimeout(fetch(`${serverBase}/api/chat`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ systemInstruction, contents })
+      }), 14000);
+      if (r.ok) {
+        const data = await r.json();
+        if (data?.text) {
+          state.liveAiMode = 'live';
+          updateUserChrome();
+          return data.text;
+        }
       }
+    } catch {}
+  }
+
+  try {
+    return await callGeminiText(systemInstruction, contents, state.settings.geminiApiKey || '');
+  } catch {
+    state.liveAiMode = 'local';
+    updateUserChrome();
+    return generateLocalSmartReply(char, history, modeId, isContinue, forcedSpeaker);
+  }
     }
 
     async function generateReplySuggestions(char, history) {
