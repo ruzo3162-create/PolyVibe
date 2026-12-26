@@ -10,6 +10,7 @@ const ADMIN_PASS = process.env.ADMIN_PASS || 'polyvibe-admin';
 const GEMINI_API_KEY = process.env.GEMINI_API_KEY || '';
 const GOOGLE_CSE_API_KEY = process.env.GOOGLE_CSE_API_KEY || '';
 const GOOGLE_CSE_CX = process.env.GOOGLE_CSE_CX || '';
+const GOOGLE_CLIENT_ID = String(process.env.GOOGLE_CLIENT_ID || '').trim();
 const GEMINI_TEXT_MODELS = ['gemini-2.5-flash', 'gemini-2.0-flash', 'gemini-1.5-flash'];
 
 app.use(cors());
@@ -90,8 +91,50 @@ app.get('/api/bootstrap', (req, res) => {
     lobbyMessages: room.lobbyMessages.slice(-80),
     globalStats: room.globalStats,
     onlineUsersCount: Math.max(1, (sseClients.get(key) || new Set()).size),
-    aiConfigured: Boolean(GEMINI_API_KEY)
+    aiConfigured: Boolean(GEMINI_API_KEY),
+    googleClientId: GOOGLE_CLIENT_ID
   });
+});
+
+/* ==================== REAL GOOGLE OAUTH (GIS ID TOKEN VERIFY) ==================== */
+app.get('/api/auth/config', (req, res) => {
+  res.json({
+    googleClientId: GOOGLE_CLIENT_ID,
+    googleAuthEnabled: Boolean(GOOGLE_CLIENT_ID)
+  });
+});
+
+app.post('/api/auth/google', async (req, res) => {
+  const credential = String(req.body?.credential || '').trim();
+  if (!credential) {
+    return res.status(400).json({ error: 'Google oturum bileti (credential) eksik' });
+  }
+  try {
+    const verifyRes = await fetchWithTimeout(
+      `https://oauth2.googleapis.com/tokeninfo?id_token=${encodeURIComponent(credential)}`,
+      {},
+      10000
+    );
+    const info = await verifyRes.json().catch(() => ({}));
+    if (!verifyRes.ok || !info?.sub) {
+      return res.status(401).json({ error: 'Google kimliği doğrulanamadı' });
+    }
+    if (GOOGLE_CLIENT_ID && info.aud !== GOOGLE_CLIENT_ID) {
+      return res.status(401).json({ error: 'Google Client ID uyuşmuyor' });
+    }
+    const user = {
+      uid: 'google_' + String(info.sub),
+      googleSub: String(info.sub),
+      name: String(info.name || info.given_name || (info.email ? info.email.split('@')[0] : 'Kullanıcı')).trim(),
+      email: String(info.email || '').toLowerCase(),
+      picture: String(info.picture || ''),
+      emailVerified: info.email_verified === 'true' || info.email_verified === true,
+      provider: 'google'
+    };
+    res.json({ ok: true, user });
+  } catch (err) {
+    res.status(502).json({ error: 'Google doğrulama servisine ulaşılamadı: ' + (err?.message || 'Hata') });
+  }
 });
 
 app.get('/api/stream', (req, res) => {
@@ -287,10 +330,31 @@ app.post('/api/ai/image', async (req, res) => {
 /* ==================== WEB / GOOGLE IMAGE SEARCH & PROXY ==================== */
 function normalizeImageQuery(raw) {
   return String(raw || '')
-    .replace(/[*_`#\[\]{}()]/g, ' ')
+    .replace(/[*_`#\[\]{}()<>"]/g, ' ')
+    .replace(/\b(mevcut an|karakter|sahne|sahnede|birlikte|örn|ile|ve|bir|bu|şu|için|gibi)\b/gi, ' ')
     .replace(/\s+/g, ' ')
     .trim()
-    .slice(0, 140);
+    .slice(0, 120);
+}
+
+function buildSearchFallbackQueries(raw) {
+  const clean = normalizeImageQuery(raw);
+  if (!clean) return [];
+  const words = clean.split(/\s+/).filter(w => w.length > 1);
+  const queries = [clean];
+  if (words.length > 4) queries.push(words.slice(0, 4).join(' '));
+  if (words.length > 2) queries.push(words.slice(0, 2).join(' '));
+  if (words.length > 1) queries.push(words[0]);
+  return Array.from(new Set(queries.filter(Boolean)));
+}
+
+function decodeHtmlEntities(str) {
+  return String(str || '')
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;/g, "'")
+    .replace(/&amp;/g, '&')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>');
 }
 
 function isSafeExternalImageUrl(rawUrl) {
@@ -314,11 +378,99 @@ function isSafeExternalImageUrl(rawUrl) {
   }
 }
 
-app.get('/api/images/search', async (req, res) => {
-  const query = normalizeImageQuery(req.query.q);
-  const limit = Math.min(16, Math.max(4, Number(req.query.limit) || 12));
-  if (!query) return res.status(400).json({ error: 'Arama sorgusu boş' });
+async function searchBingImages(query, limit = 12) {
+  const out = [];
+  try {
+    const url = `https://www.bing.com/images/async?q=${encodeURIComponent(query)}&first=1&count=${limit}&adlt=moderate`;
+    const r = await fetchWithTimeout(url, {
+      headers: {
+        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36',
+        'Accept-Language': 'tr-TR,tr;q=0.9,en-US;q=0.8,en;q=0.7'
+      }
+    }, 8500);
+    if (!r.ok) return out;
+    const html = await r.text();
+    const matches = html.matchAll(/m="(\{[^"]*?murl[^"]*?\})"/g);
+    for (const match of matches) {
+      try {
+        const meta = JSON.parse(decodeHtmlEntities(match[1]));
+        if (meta?.murl && isSafeExternalImageUrl(meta.murl)) {
+          out.push({
+            title: meta.t || query,
+            url: meta.murl,
+            thumb: meta.turl || meta.murl,
+            source: 'Bing / Web'
+          });
+          if (out.length >= limit) break;
+        }
+      } catch {}
+    }
+  } catch {}
+  return out;
+}
 
+async function searchDuckDuckGoImages(query, limit = 12) {
+  const out = [];
+  try {
+    const ua = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36';
+    const r1 = await fetchWithTimeout(`https://duckduckgo.com/?q=${encodeURIComponent(query)}&iax=images&ia=images`, {
+      headers: { 'User-Agent': ua }
+    }, 7000);
+    if (!r1.ok) return out;
+    const html = await r1.text();
+    const vqdMatch = html.match(/vqd=['"]([^'"]+)['"]/) || html.match(/vqd=([0-9a-zA-Z_-]+)/);
+    if (!vqdMatch) return out;
+    const vqd = vqdMatch[1];
+    const r2 = await fetchWithTimeout(`https://duckduckgo.com/i.js?l=tr-tr&o=json&q=${encodeURIComponent(query)}&vqd=${encodeURIComponent(vqd)}&f=,,,&p=1`, {
+      headers: { 'User-Agent': ua, 'Referer': 'https://duckduckgo.com/' }
+    }, 7500);
+    if (!r2.ok) return out;
+    const d = await r2.json();
+    for (const it of (d.results || [])) {
+      if (!it?.image || !isSafeExternalImageUrl(it.image)) continue;
+      out.push({
+        title: it.title || query,
+        url: it.image,
+        thumb: it.thumbnail || it.image,
+        source: it.source || 'DuckDuckGo'
+      });
+      if (out.length >= limit) break;
+    }
+  } catch {}
+  return out;
+}
+
+async function searchWikipediaImages(query, lang = 'tr', limit = 8) {
+  const out = [];
+  try {
+    const url = `https://${lang}.wikipedia.org/w/api.php?action=query&generator=search&gsrsearch=${encodeURIComponent(query)}&gsrlimit=${limit}&prop=pageimages&piprop=thumbnail|original&pithumbsize=720&format=json`;
+    const r = await fetchWithTimeout(url, {
+      headers: { 'User-Agent': 'PolyVibe/1.0' }
+    }, 7500);
+    if (!r.ok) return out;
+    const d = await r.json();
+    for (const p of Object.values(d?.query?.pages || {})) {
+      const thumb = p?.thumbnail?.source;
+      const orig = p?.original?.source || thumb;
+      if (!orig || /\.svg(\?|$)/i.test(orig)) continue;
+      out.push({
+        title: p.title || query,
+        url: thumb || orig,
+        thumb: thumb || orig,
+        source: lang === 'tr' ? 'Wikipedia TR' : 'Wikipedia EN'
+      });
+    }
+  } catch {}
+  return out;
+}
+
+app.get('/api/images/search', async (req, res) => {
+  const rawQ = String(req.query.q || '').trim();
+  const queries = buildSearchFallbackQueries(rawQ);
+  const limit = Math.min(16, Math.max(4, Number(req.query.limit) || 12));
+  if (!queries.length) return res.status(400).json({ error: 'Arama sorgusu boş' });
+
+  const primaryQuery = queries[0];
   const results = [];
   const seen = new Set();
   const pushResult = (item) => {
@@ -330,13 +482,13 @@ app.get('/api/images/search', async (req, res) => {
   // 1) Google Custom Search Image API (varsa doğrudan Google sonuçları)
   if (GOOGLE_CSE_API_KEY && GOOGLE_CSE_CX) {
     try {
-      const gUrl = `https://www.googleapis.com/customsearch/v1?key=${encodeURIComponent(GOOGLE_CSE_API_KEY)}&cx=${encodeURIComponent(GOOGLE_CSE_CX)}&searchType=image&safe=medium&num=${Math.min(10, limit)}&q=${encodeURIComponent(query)}`;
+      const gUrl = `https://www.googleapis.com/customsearch/v1?key=${encodeURIComponent(GOOGLE_CSE_API_KEY)}&cx=${encodeURIComponent(GOOGLE_CSE_CX)}&searchType=image&safe=medium&num=${Math.min(10, limit)}&q=${encodeURIComponent(primaryQuery)}`;
       const r = await fetchWithTimeout(gUrl, {}, 9000);
       if (r.ok) {
         const d = await r.json();
         for (const it of (d.items || [])) {
           pushResult({
-            title: it.title || query,
+            title: it.title || primaryQuery,
             url: it.link,
             thumb: it.image?.thumbnailLink || it.link,
             source: 'Google'
@@ -346,54 +498,70 @@ app.get('/api/images/search', async (req, res) => {
     } catch {}
   }
 
-  // 2) Openverse (ücretsiz açık web görsel araması)
-  if (results.length < limit) {
+  // 2) Bing & DuckDuckGo Web Görsel Araması (Türkçe ve İngilizce sorgular için en yüksek isabet)
+  for (const q of queries.slice(0, 2)) {
+    if (results.length >= limit) break;
+    const [bingItems, ddgItems] = await Promise.all([
+      searchBingImages(q, limit),
+      results.length < 4 ? searchDuckDuckGoImages(q, limit) : Promise.resolve([])
+    ]);
+    bingItems.forEach(pushResult);
+    ddgItems.forEach(pushResult);
+    if (results.length >= 6) break;
+  }
+
+  // 3) Türkçe ve İngilizce Wikipedia Görselleri
+  if (results.length < 6) {
+    for (const q of queries.slice(0, 2)) {
+      const [trWiki, enWiki] = await Promise.all([
+        searchWikipediaImages(q, 'tr', 6),
+        searchWikipediaImages(q, 'en', 6)
+      ]);
+      trWiki.forEach(pushResult);
+      enWiki.forEach(pushResult);
+      if (results.length >= 6) break;
+    }
+  }
+
+  // 4) Openverse & Wikimedia Commons (kademeli kısaltılmış sorgu ile)
+  for (const q of queries) {
+    if (results.length >= limit) break;
     try {
-      const ovUrl = `https://api.openverse.org/v1/images/?q=${encodeURIComponent(query)}&page_size=${limit}`;
-      const r = await fetchWithTimeout(ovUrl, {
-        headers: { 'User-Agent': 'PolyVibe/1.0' }
-      }, 8000);
+      const ovUrl = `https://api.openverse.org/v1/images/?q=${encodeURIComponent(q)}&page_size=${limit}`;
+      const r = await fetchWithTimeout(ovUrl, { headers: { 'User-Agent': 'PolyVibe/1.0' } }, 7000);
       if (r.ok) {
         const d = await r.json();
         for (const it of (d.results || [])) {
           if (!it?.url) continue;
-          pushResult({
-            title: it.title || query,
-            url: it.url,
-            thumb: it.thumbnail || it.url,
-            source: it.source || 'Web'
-          });
+          pushResult({ title: it.title || q, url: it.url, thumb: it.thumbnail || it.url, source: it.source || 'Openverse' });
         }
       }
     } catch {}
-  }
 
-  // 3) Wikimedia Commons (gerçek fotoğraf & illüstrasyon araması)
-  if (results.length < limit) {
-    try {
-      const wmUrl = `https://commons.wikimedia.org/w/api.php?action=query&generator=search&gsrnamespace=6&gsrsearch=${encodeURIComponent(query)}&gsrlimit=${limit}&prop=imageinfo&iiprop=url|mime&iiurlwidth=720&format=json`;
-      const r = await fetchWithTimeout(wmUrl, {
-        headers: { 'User-Agent': 'PolyVibe/1.0' }
-      }, 8000);
-      if (r.ok) {
-        const d = await r.json();
-        const pages = Object.values(d?.query?.pages || {});
-        for (const p of pages) {
-          const info = p?.imageinfo?.[0];
-          const mime = String(info?.mime || '').toLowerCase();
-          if (!info?.url || !/^image\/(jpeg|jpg|png|webp)$/.test(mime)) continue;
-          pushResult({
-            title: String(p.title || query).replace(/^File:/i, ''),
-            url: info.thumburl || info.url,
-            thumb: info.thumburl || info.url,
-            source: 'Wikimedia'
-          });
+    if (results.length < limit) {
+      try {
+        const wmUrl = `https://commons.wikimedia.org/w/api.php?action=query&generator=search&gsrnamespace=6&gsrsearch=${encodeURIComponent(q)}&gsrlimit=${limit}&prop=imageinfo&iiprop=url|mime&iiurlwidth=720&format=json`;
+        const r = await fetchWithTimeout(wmUrl, { headers: { 'User-Agent': 'PolyVibe/1.0' } }, 7000);
+        if (r.ok) {
+          const d = await r.json();
+          for (const p of Object.values(d?.query?.pages || {})) {
+            const info = p?.imageinfo?.[0];
+            const mime = String(info?.mime || '').toLowerCase();
+            if (!info?.url || !/^image\/(jpeg|jpg|png|webp)$/.test(mime)) continue;
+            pushResult({
+              title: String(p.title || q).replace(/^File:/i, ''),
+              url: info.thumburl || info.url,
+              thumb: info.thumburl || info.url,
+              source: 'Wikimedia'
+            });
+          }
         }
-      }
-    } catch {}
+      } catch {}
+    }
+    if (results.length >= 4) break;
   }
 
-  res.json({ query, results: results.slice(0, limit) });
+  res.json({ query: primaryQuery, results: results.slice(0, limit) });
 });
 
 app.get('/api/images/proxy', async (req, res) => {
@@ -439,7 +607,8 @@ app.get('/api/admin/overview', requireAdmin, (req, res) => {
     communityChars: room.communityChars || [],
     lobbyMessages: room.lobbyMessages || [],
     onlineClients: (sseClients.get(roomKey) || new Set()).size,
-    aiConfigured: Boolean(GEMINI_API_KEY)
+    aiConfigured: Boolean(GEMINI_API_KEY),
+    googleAuthConfigured: Boolean(GOOGLE_CLIENT_ID)
   });
 });
 
@@ -545,7 +714,7 @@ app.get('/admin', (req, res) => {
       const r = await fetch('/api/admin/overview?room=' + room, { headers: { 'x-admin-token': token } });
       if (!r.ok) return;
       const d = await r.json();
-      document.getElementById('stats').textContent = 'Bağlı SSE: ' + d.onlineClients + ' • Karakter: ' + d.communityChars.length + ' • Mesaj: ' + d.lobbyMessages.length + ' • Sunucu AI: ' + (d.aiConfigured ? 'Aktif' : 'Kapalı (GEMINI_API_KEY yok)');
+      document.getElementById('stats').textContent = 'Bağlı SSE: ' + d.onlineClients + ' • Karakter: ' + d.communityChars.length + ' • Mesaj: ' + d.lobbyMessages.length + ' • Sunucu AI: ' + (d.aiConfigured ? 'Aktif' : 'Kapalı') + ' • Google Giriş: ' + (d.googleAuthConfigured ? 'Aktif' : 'Kapalı');
       document.getElementById('chars').innerHTML = d.communityChars.map(c =>
         '<div class="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-black/40 border border-white/10 text-xs">' +
           '<div class="truncate"><b>' + esc(c.name) + '</b> <span class="text-gray-400">' + esc(c.creatorName) + '</span></div>' +
