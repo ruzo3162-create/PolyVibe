@@ -7,15 +7,37 @@ const app = express();
 const PORT = process.env.PORT || 3000;
 const DATA_FILE = path.join(__dirname, 'polyvibe-data.json');
 const ADMIN_PASS = process.env.ADMIN_PASS || 'polyvibe-admin';
+const GEMINI_API_KEY = process.env.GEMINI_API_KEY || '';
+const GEMINI_TEXT_MODELS = ['gemini-2.5-flash', 'gemini-2.0-flash', 'gemini-1.5-flash'];
 
 app.use(cors());
 app.use(express.json({ limit: '6mb' }));
 app.use(express.static(__dirname));
 
+async function fetchWithTimeout(url, options = {}, timeoutMs = 14000) {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+  try {
+    return await fetch(url, { ...options, signal: ctrl.signal });
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+function extractGeminiText(data) {
+  const parts = data?.candidates?.[0]?.content?.parts;
+  if (!Array.isArray(parts)) return '';
+  return parts
+    .filter(p => typeof p?.text === 'string' && !p.thought)
+    .map(p => p.text)
+    .join('')
+    .trim();
+}
+
 function requireAdmin(req, res, next) {
-  const token = String(req.headers['x-admin-token'] || req.query.token || '');
+  const token = String(req.headers['x-admin-token'] || '');
   if (!token || token !== ADMIN_PASS) {
-    return res.status(401).json({ error: 'Yetkisiz yönetici erişimi' });
+    return res.status(401).json({ error: 'Yetkisiz erişim' });
   }
   next();
 }
@@ -60,12 +82,13 @@ function broadcastRoom(roomKey, payload) {
 
 app.get('/api/bootstrap', (req, res) => {
   const store = loadStore();
-  const { room } = getRoom(store, req.query.room);
+  const { key, room } = getRoom(store, req.query.room);
   res.json({
     communityChars: room.communityChars,
     lobbyMessages: room.lobbyMessages.slice(-80),
     globalStats: room.globalStats,
-    onlineUsersCount: Math.max(1, (sseClients.get(req.query.room || 'polyvibe-global') || new Set()).size)
+    onlineUsersCount: Math.max(1, (sseClients.get(key) || new Set()).size),
+    aiConfigured: Boolean(GEMINI_API_KEY)
   });
 });
 
@@ -76,13 +99,22 @@ app.get('/api/stream', (req, res) => {
   res.setHeader('Content-Type', 'text/event-stream');
   res.setHeader('Cache-Control', 'no-cache');
   res.setHeader('Connection', 'keep-alive');
+  res.setHeader('X-Accel-Buffering', 'no');
   res.flushHeaders?.();
 
   if (!sseClients.has(key)) sseClients.set(key, new Set());
   sseClients.get(key).add(res);
+  broadcastRoom(key, { type: 'online_count', count: sseClients.get(key).size });
+
+  // Railway/proxy bağlantıyı kesmesin diye periyodik ping gönder
+  const keepAlive = setInterval(() => {
+    try { res.write(': ping\n\n'); } catch {}
+  }, 25000);
 
   req.on('close', () => {
+    clearInterval(keepAlive);
     sseClients.get(key)?.delete(res);
+    broadcastRoom(key, { type: 'online_count', count: Math.max(1, (sseClients.get(key) || new Set()).size) });
   });
 });
 
@@ -119,6 +151,136 @@ app.post('/api/lobby', (req, res) => {
   res.json({ ok: true });
 });
 
+app.delete('/api/characters/:id', (req, res) => {
+  const charId = String(req.params.id || '');
+  const creatorUid = String(req.query.uid || '');
+  const store = loadStore();
+  const { key, room } = getRoom(store, req.query.room);
+  const target = (room.communityChars || []).find(c => c.id === charId);
+  if (!target) return res.json({ ok: true });
+  if (target.creatorUid && creatorUid && target.creatorUid !== creatorUid) {
+    return res.status(403).json({ error: 'Sadece kendi oluşturduğun karakteri silebilirsin' });
+  }
+  room.communityChars = (room.communityChars || []).filter(c => c.id !== charId);
+  saveStore(store);
+  broadcastRoom(key, { type: 'char_delete', charId });
+  res.json({ ok: true });
+});
+
+app.post('/api/stats', (req, res) => {
+  const { room: roomId, charId, field, delta } = req.body || {};
+  if (!charId || !['messages', 'likes'].includes(field) || typeof delta !== 'number') {
+    return res.status(400).json({ error: 'Geçersiz istatistik verisi' });
+  }
+  const store = loadStore();
+  const { key, room } = getRoom(store, roomId);
+  const cur = room.globalStats[charId] || { messages: 0, likes: 0 };
+  cur[field] = Math.max(0, Number(cur[field] || 0) + delta);
+  room.globalStats[charId] = cur;
+  saveStore(store);
+  broadcastRoom(key, { type: 'stats', charId, stats: cur });
+  res.json({ ok: true, stats: cur });
+});
+
+/* ==================== SERVER-SIDE GEMINI AI PROXY ==================== */
+app.post('/api/ai/chat', async (req, res) => {
+  const apiKey = String(req.headers['x-gemini-key'] || GEMINI_API_KEY || '').trim();
+  if (!apiKey) {
+    return res.status(503).json({ error: 'Sunucuda GEMINI_API_KEY tanımlı değil' });
+  }
+  const { systemInstruction, contents } = req.body || {};
+  if (!Array.isArray(contents) || contents.length === 0) {
+    return res.status(400).json({ error: 'Geçersiz sohbet içeriği' });
+  }
+
+  let lastError = 'Gemini yanıt vermedi';
+  for (const model of GEMINI_TEXT_MODELS) {
+    try {
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`;
+      const r = await fetchWithTimeout(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          systemInstruction: { parts: [{ text: String(systemInstruction || '') }] },
+          contents,
+          generationConfig: {
+            temperature: 0.92,
+            topP: 0.95,
+            maxOutputTokens: 900
+          }
+        })
+      }, 14000);
+
+      if (!r.ok) {
+        const errBody = await r.json().catch(() => ({}));
+        lastError = errBody?.error?.message || `HTTP ${r.status}`;
+        continue;
+      }
+      const data = await r.json();
+      const text = extractGeminiText(data);
+      if (text) return res.json({ text, model });
+    } catch (err) {
+      lastError = err?.name === 'AbortError' ? 'AI zaman aşımı' : (err?.message || 'Bağlantı hatası');
+    }
+  }
+  res.status(502).json({ error: lastError });
+});
+
+app.post('/api/ai/image', async (req, res) => {
+  const apiKey = String(req.headers['x-gemini-key'] || GEMINI_API_KEY || '').trim();
+  if (!apiKey) {
+    return res.status(503).json({ error: 'Sunucuda GEMINI_API_KEY tanımlı değil' });
+  }
+  const { prompt, aspectRatio = '3:4' } = req.body || {};
+  if (!prompt) return res.status(400).json({ error: 'Görsel açıklaması eksik' });
+
+  try {
+    const r1 = await fetchWithTimeout(
+      `https://generativelanguage.googleapis.com/v1beta/models/imagen-3.0-generate-002:predict?key=${encodeURIComponent(apiKey)}`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          instances: [{ prompt: String(prompt) }],
+          parameters: { sampleCount: 1, aspectRatio }
+        })
+      },
+      18000
+    );
+    if (r1.ok) {
+      const d1 = await r1.json();
+      const b64 = d1?.predictions?.[0]?.bytesBase64Encoded;
+      if (b64) return res.json({ dataUrl: `data:image/png;base64,${b64}` });
+    }
+  } catch {}
+
+  try {
+    const r2 = await fetchWithTimeout(
+      `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-image-preview:generateContent?key=${encodeURIComponent(apiKey)}`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          contents: [{ parts: [{ text: String(prompt) }] }],
+          generationConfig: { responseModalities: ['IMAGE', 'TEXT'] }
+        })
+      },
+      18000
+    );
+    if (r2.ok) {
+      const d2 = await r2.json();
+      const parts = d2?.candidates?.[0]?.content?.parts || [];
+      const imgPart = parts.find(p => p?.inlineData?.data);
+      if (imgPart) {
+        const mime = imgPart.inlineData.mimeType || 'image/png';
+        return res.json({ dataUrl: `data:${mime};base64,${imgPart.inlineData.data}` });
+      }
+    }
+  } catch {}
+
+  res.status(502).json({ error: 'Görsel üretilemedi' });
+});
+
 /* ==================== ADMIN API & DASHBOARD ==================== */
 app.post('/api/admin/login', (req, res) => {
   const { password } = req.body || {};
@@ -138,7 +300,8 @@ app.get('/api/admin/overview', requireAdmin, (req, res) => {
     rooms,
     communityChars: room.communityChars || [],
     lobbyMessages: room.lobbyMessages || [],
-    onlineClients: (sseClients.get(roomKey) || new Set()).size
+    onlineClients: (sseClients.get(roomKey) || new Set()).size,
+    aiConfigured: Boolean(GEMINI_API_KEY)
   });
 });
 
@@ -238,24 +401,28 @@ app.get('/admin', (req, res) => {
   <script>
     let token = '';
     const hdr = () => ({ 'Content-Type': 'application/json', 'x-admin-token': token });
+    const esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
     async function loadOverview() {
       const room = encodeURIComponent(document.getElementById('room').value || 'polyvibe-global');
       const r = await fetch('/api/admin/overview?room=' + room, { headers: { 'x-admin-token': token } });
       if (!r.ok) return;
       const d = await r.json();
-      document.getElementById('stats').textContent = 'Bağlı SSE: ' + d.onlineClients + ' • Karakter: ' + d.communityChars.length + ' • Mesaj: ' + d.lobbyMessages.length;
+      document.getElementById('stats').textContent = 'Bağlı SSE: ' + d.onlineClients + ' • Karakter: ' + d.communityChars.length + ' • Mesaj: ' + d.lobbyMessages.length + ' • Sunucu AI: ' + (d.aiConfigured ? 'Aktif' : 'Kapalı (GEMINI_API_KEY yok)');
       document.getElementById('chars').innerHTML = d.communityChars.map(c =>
         '<div class="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-black/40 border border-white/10 text-xs">' +
-          '<div class="truncate"><b>' + (c.name || '') + '</b> <span class="text-gray-400">' + (c.creatorName || '') + '</span></div>' +
-          '<button onclick="delChar(\\'' + c.id + '\\')" class="px-2.5 py-1 rounded-lg bg-rose-600 font-bold">Sil</button>' +
+          '<div class="truncate"><b>' + esc(c.name) + '</b> <span class="text-gray-400">' + esc(c.creatorName) + '</span></div>' +
+          '<button data-del-char="' + esc(c.id) + '" class="del-char-btn px-2.5 py-1 rounded-lg bg-rose-600 font-bold shrink-0">Sil</button>' +
         '</div>'
       ).join('') || '<div class="text-xs text-gray-500">Karakter yok</div>';
       document.getElementById('msgs').innerHTML = d.lobbyMessages.slice().reverse().map(m =>
         '<div class="flex items-start justify-between gap-2 p-2.5 rounded-xl bg-black/40 border border-white/10 text-xs">' +
-          '<div class="min-w-0"><b>' + (m.author || '') + ':</b> <span class="text-gray-300 break-words">' + (m.text || '') + '</span></div>' +
-          '<button onclick="delMsg(\\'' + m.id + '\\')" class="px-2.5 py-1 rounded-lg bg-rose-600 font-bold shrink-0">Sil</button>' +
+          '<div class="min-w-0"><b>' + esc(m.author) + ':</b> <span class="text-gray-300 break-words">' + esc(m.text) + '</span></div>' +
+          '<button data-del-msg="' + esc(m.id) + '" class="del-msg-btn px-2.5 py-1 rounded-lg bg-rose-600 font-bold shrink-0">Sil</button>' +
         '</div>'
       ).join('') || '<div class="text-xs text-gray-500">Mesaj yok</div>';
+
+      document.querySelectorAll('.del-char-btn').forEach(b => { b.onclick = () => delChar(b.dataset.delChar); });
+      document.querySelectorAll('.del-msg-btn').forEach(b => { b.onclick = () => delMsg(b.dataset.delMsg); });
     }
     window.delChar = async (id) => {
       const room = encodeURIComponent(document.getElementById('room').value || 'polyvibe-global');
@@ -267,7 +434,7 @@ app.get('/admin', (req, res) => {
       await fetch('/api/admin/lobby/' + encodeURIComponent(id) + '?room=' + room, { method: 'DELETE', headers: { 'x-admin-token': token } });
       loadOverview();
     };
-    document.getElementById('login-btn').onclick = async () => {
+    async function doLogin() {
       const password = document.getElementById('pass').value;
       const r = await fetch('/api/admin/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ password }) });
       const d = await r.json();
@@ -276,16 +443,20 @@ app.get('/admin', (req, res) => {
       document.getElementById('login-box').classList.add('hidden');
       document.getElementById('panel').classList.remove('hidden');
       loadOverview();
-    };
+    }
+    document.getElementById('login-btn').onclick = doLogin;
+    document.getElementById('pass').onkeydown = (e) => { if (e.key === 'Enter') doLogin(); };
     document.getElementById('refresh').onclick = loadOverview;
-    document.getElementById('ann-btn').onclick = async () => {
+    async function sendAnnouncement() {
       const text = document.getElementById('ann').value.trim();
       const room = document.getElementById('room').value || 'polyvibe-global';
       if (!text) return;
       await fetch('/api/admin/announcement', { method: 'POST', headers: hdr(), body: JSON.stringify({ room, text }) });
       document.getElementById('ann').value = '';
       loadOverview();
-    };
+    }
+    document.getElementById('ann-btn').onclick = sendAnnouncement;
+    document.getElementById('ann').onkeydown = (e) => { if (e.key === 'Enter') sendAnnouncement(); };
     document.getElementById('backup').onclick = async () => {
       const r = await fetch('/api/admin/backup', { headers: { 'x-admin-token': token } });
       const b = await r.blob();
@@ -297,6 +468,6 @@ app.get('/admin', (req, res) => {
 </html>`);
 });
 
-app.listen(PORT, () => {
-  console.log(`PolyVibe sunucusu çalışıyor: http://localhost:${PORT}`);
+app.listen(PORT, '0.0.0.0', () => {
+  console.log(`PolyVibe sunucusu çalışıyor: http://0.0.0.0:${PORT}`);
 });
