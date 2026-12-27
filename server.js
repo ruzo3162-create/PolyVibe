@@ -13,9 +13,7 @@ app.use(express.static(__dirname));
 
 function loadStore() {
   try {
-    if (fs.existsSync(DATA_FILE)) {
-      return JSON.parse(fs.readFileSync(DATA_FILE, 'utf8'));
-    }
+    if (fs.existsSync(DATA_FILE)) return JSON.parse(fs.readFileSync(DATA_FILE, 'utf8'));
   } catch {}
   return { rooms: {} };
 }
@@ -26,9 +24,7 @@ function saveStore(store) {
 
 function getRoom(store, roomId) {
   const key = String(roomId || 'polyvibe-global').replace(/[^A-Za-z0-9_-]/g, '') || 'polyvibe-global';
-  if (!store.rooms[key]) {
-    store.rooms[key] = { communityChars: [], lobbyMessages: [], globalStats: {} };
-  }
+  if (!store.rooms[key]) store.rooms[key] = { communityChars: [], lobbyMessages: [], globalStats: {} };
   return { key, room: store.rooms[key] };
 }
 
@@ -37,17 +33,12 @@ function broadcastRoom(roomKey, payload) {
   const clients = sseClients.get(roomKey);
   if (!clients) return;
   const line = `data: ${JSON.stringify(payload)}\n\n`;
-  for (const res of clients) {
-    try {
-      res.write(line);
-    } catch {}
-  }
+  for (const res of clients) { try { res.write(line); } catch {} }
 }
 
 app.get('/api/bootstrap', (req, res) => {
   const store = loadStore();
-  const roomQuery = req.query.room || 'polyvibe-global';
-  const { key, room } = getRoom(store, roomQuery);
+  const { key, room } = getRoom(store, req.query.room || 'polyvibe-global');
   res.json({
     communityChars: room.communityChars,
     lobbyMessages: room.lobbyMessages.slice(-80),
@@ -98,39 +89,22 @@ app.post('/api/chat', async (req, res) => {
   try {
     const { systemInstruction, contents, model } = req.body || {};
     const apiKey = (process.env.GEMINI_API_KEY || '').trim();
-    if (!apiKey) {
-      return res.status(503).json({ error: 'GEMINI_API_KEY tanımlı değil' });
-    }
+    if (!apiKey) return res.status(503).json({ error: 'GEMINI_API_KEY tanımlı değil' });
 
-    const models = [
-      model,
-      'gemini-2.5-flash',
-      'gemini-2.5-flash-lite',
-      'gemini-2.0-flash'
-    ].filter(Boolean);
-
+    const models = [model, 'gemini-2.5-flash', 'gemini-2.5-flash-lite', 'gemini-2.0-flash'].filter(Boolean);
     let lastErr = 'Gemini yanıt vermedi';
+
     for (const m of models) {
       const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(m)}:generateContent`;
-      const generationConfig = {
-        temperature: 0.95,
-        topP: 0.95,
-        topK: 40,
-        maxOutputTokens: 450
-      };
-      if (m.includes('2.5')) {
-        generationConfig.thinkingConfig = { thinkingBudget: 0 };
-      }
+      const generationConfig = { temperature: 0.95, topP: 0.95, maxOutputTokens: 450 };
+      if (m.includes('2.5')) generationConfig.thinkingConfig = { thinkingBudget: 0 };
 
       const controller = new AbortController();
       const timer = setTimeout(() => controller.abort(), 10000);
       try {
         const r = await fetch(url, {
           method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'x-goog-api-key': apiKey
-          },
+          headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
           body: JSON.stringify({
             systemInstruction: systemInstruction ? { parts: [{ text: String(systemInstruction) }] } : undefined,
             contents: Array.isArray(contents) ? contents : [],
@@ -138,36 +112,27 @@ app.post('/api/chat', async (req, res) => {
           }),
           signal: controller.signal
         });
-
         const data = await r.json().catch(() => ({}));
         if (!r.ok) {
           lastErr = data?.error?.message || `HTTP ${r.status}`;
-          console.error('[PolyVibe /api/chat]', m, r.status, lastErr);
           continue;
         }
-
         const text = (data?.candidates?.[0]?.content?.parts || [])
           .filter(p => typeof p?.text === 'string' && !p.thought)
           .map(p => p.text)
           .join('')
           .trim();
-
         if (text) return res.json({ text, model: m });
-      } catch (fetchErr) {
-        lastErr = fetchErr?.name === 'AbortError' ? `${m} zaman aşımı` : (fetchErr?.message || 'Bağlantı hatası');
-        console.error('[PolyVibe /api/chat]', m, lastErr);
+      } catch (e) {
+        lastErr = e?.name === 'AbortError' ? `${m} zaman aşımı` : (e?.message || 'Bağlantı hatası');
       } finally {
         clearTimeout(timer);
       }
     }
-
     return res.status(502).json({ error: lastErr });
   } catch (err) {
-    console.error('[PolyVibe /api/chat] Kritik hata:', err);
     return res.status(500).json({ error: err?.message || 'Sunucu hatası' });
   }
 });
 
-app.listen(PORT, '0.0.0.0', () => {
-  console.log(`PolyVibe sunucusu: http://localhost:${PORT}`);
-});
+app.listen(PORT, '0.0.0.0', () => console.log(`PolyVibe sunucusu: http://localhost:${PORT}`));
