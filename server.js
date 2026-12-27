@@ -38,6 +38,77 @@ function broadcastRoom(roomKey, payload) {
   }
 }
 
+let cachedAutoModels = [];
+let cachedAutoModelsAt = 0;
+
+async function discoverFlashModels(apiKey) {
+  if (cachedAutoModels.length && Date.now() - cachedAutoModelsAt < 300000) {
+    return cachedAutoModels;
+  }
+  try {
+    const r = await fetch('https://generativelanguage.googleapis.com/v1beta/models', {
+      headers: { 'x-goog-api-key': apiKey }
+    });
+    if (!r.ok) return [];
+    const data = await r.json().catch(() => ({}));
+    const list = (data?.models || [])
+      .filter(m => Array.isArray(m.supportedGenerationMethods) && m.supportedGenerationMethods.includes('generateContent'))
+      .map(m => String(m.name || '').replace(/^models\//, ''))
+      .filter(name => /gemini/i.test(name) && !/(embedding|tts|image|audio|vision|aqa|robotics)/i.test(name));
+
+    const flash = list.filter(n => /flash/i.test(n)).reverse();
+    const others = list.filter(n => !/flash/i.test(n)).reverse();
+    cachedAutoModels = [...flash, ...others].slice(0, 6);
+    cachedAutoModelsAt = Date.now();
+    return cachedAutoModels;
+  } catch {
+    return [];
+  }
+}
+
+async function tryGeminiModel(modelName, apiKey, systemInstruction, contents) {
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelName)}:generateContent`;
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 12000);
+  try {
+    const r = await fetch(url, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-goog-api-key': apiKey
+      },
+      body: JSON.stringify({
+        systemInstruction: systemInstruction ? { parts: [{ text: String(systemInstruction) }] } : undefined,
+        contents: Array.isArray(contents) ? contents : [],
+        generationConfig: {
+          temperature: 0.95,
+          topP: 0.95,
+          maxOutputTokens: 600
+        }
+      }),
+      signal: controller.signal
+    });
+
+    const data = await r.json().catch(() => ({}));
+    if (!r.ok) {
+      return { ok: false, error: data?.error?.message || `HTTP ${r.status}` };
+    }
+
+    const text = (data?.candidates?.[0]?.content?.parts || [])
+      .filter(p => typeof p?.text === 'string' && !p.thought)
+      .map(p => p.text)
+      .join('')
+      .trim();
+
+    if (text) return { ok: true, text };
+    return { ok: false, error: 'Boş yanıt döndü' };
+  } catch (err) {
+    return { ok: false, error: err?.name === 'AbortError' ? 'Zaman aşımı' : (err?.message || 'Bağlantı hatası') };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 app.get('/api/bootstrap', (req, res) => {
   const store = loadStore();
   const { key, room } = getRoom(store, req.query.room);
@@ -95,66 +166,37 @@ app.post('/api/chat', async (req, res) => {
       return res.status(503).json({ error: 'GEMINI_API_KEY tanımlı değil' });
     }
 
-    const models = [
+    const tried = new Set();
+    const primaryModels = [
       model,
+      'gemini-3.8-flash',
+      'gemini-3.0-flash',
       'gemini-2.5-flash',
-      'gemini-2.5-flash-lite',
-      'gemini-2.0-flash'
+      'gemini-2.5-flash-lite'
     ].filter(Boolean);
 
-    let lastErr = 'Gemini yanıt vermedi';
-    for (const m of models) {
-      const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(m)}:generateContent`;
-      const generationConfig = {
-        temperature: 0.95,
-        topP: 0.95,
-        topK: 40,
-        maxOutputTokens: 450
-      };
-      if (m.includes('2.5')) {
-        generationConfig.thinkingConfig = { thinkingBudget: 0 };
-      }
-
-      const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), 10000);
-      try {
-        const r = await fetch(url, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'x-goog-api-key': apiKey
-          },
-          body: JSON.stringify({
-            systemInstruction: systemInstruction ? { parts: [{ text: String(systemInstruction) }] } : undefined,
-            contents: Array.isArray(contents) ? contents : [],
-            generationConfig
-          }),
-          signal: controller.signal
-        });
-
-        const data = await r.json().catch(() => ({}));
-        if (!r.ok) {
-          lastErr = data?.error?.message || `HTTP ${r.status}`;
-          console.error('[PolyVibe /api/chat]', m, r.status, lastErr);
-          continue;
-        }
-
-        const text = (data?.candidates?.[0]?.content?.parts || [])
-          .filter(p => typeof p?.text === 'string' && !p.thought)
-          .map(p => p.text)
-          .join('')
-          .trim();
-
-        if (text) return res.json({ text, model: m });
-      } catch (fetchErr) {
-        lastErr = fetchErr?.name === 'AbortError' ? `${m} zaman aşımı` : (fetchErr?.message || 'Bağlantı hatası');
-        console.error('[PolyVibe /api/chat]', m, lastErr);
-      } finally {
-        clearTimeout(timer);
-      }
+    const errors = [];
+    for (const m of primaryModels) {
+      if (tried.has(m)) continue;
+      tried.add(m);
+      const out = await tryGeminiModel(m, apiKey, systemInstruction, contents);
+      if (out.ok) return res.json({ text: out.text, model: m });
+      errors.push(`${m}: ${out.error}`);
+      console.error('[PolyVibe /api/chat]', m, out.error);
     }
 
-    return res.status(502).json({ error: lastErr });
+    // Sabit modeller çalışmazsa anahtarın desteklediği aktif modelleri otomatik keşfet
+    const discovered = await discoverFlashModels(apiKey);
+    for (const m of discovered) {
+      if (tried.has(m)) continue;
+      tried.add(m);
+      const out = await tryGeminiModel(m, apiKey, systemInstruction, contents);
+      if (out.ok) return res.json({ text: out.text, model: m });
+      errors.push(`${m}: ${out.error}`);
+      console.error('[PolyVibe /api/chat auto]', m, out.error);
+    }
+
+    return res.status(502).json({ error: errors[0] || 'Gemini yanıt vermedi' });
   } catch (err) {
     console.error('[PolyVibe /api/chat] Kritik hata:', err);
     return res.status(500).json({ error: err?.message || 'Sunucu hatası' });
