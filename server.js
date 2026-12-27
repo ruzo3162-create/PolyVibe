@@ -97,7 +97,7 @@ app.post('/api/lobby', (req, res) => {
 app.post('/api/chat', async (req, res) => {
   try {
     const { systemInstruction, contents, model } = req.body || {};
-    const apiKey = process.env.GEMINI_API_KEY || '';
+    const apiKey = (process.env.GEMINI_API_KEY || '').trim();
     if (!apiKey) {
       return res.status(503).json({ error: 'GEMINI_API_KEY tanımlı değil' });
     }
@@ -105,40 +105,65 @@ app.post('/api/chat', async (req, res) => {
     const models = [
       model,
       'gemini-2.5-flash',
+      'gemini-2.5-flash-lite',
       'gemini-2.0-flash'
     ].filter(Boolean);
 
     let lastErr = 'Gemini yanıt vermedi';
     for (const m of models) {
-      const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(m)}:generateContent?key=${encodeURIComponent(apiKey)}`;
-      const r = await fetch(url, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          systemInstruction: systemInstruction ? { parts: [{ text: String(systemInstruction) }] } : undefined,
-          contents: Array.isArray(contents) ? contents : [],
-          generationConfig: {
-            temperature: 0.92,
-            topP: 0.95,
-            maxOutputTokens: 900
-          }
-        })
-      });
-      const data = await r.json().catch(() => ({}));
-      if (!r.ok) {
-        lastErr = data?.error?.message || `HTTP ${r.status}`;
-        continue;
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(m)}:generateContent`;
+      const generationConfig = {
+        temperature: 0.95,
+        topP: 0.95,
+        topK: 40,
+        maxOutputTokens: 450
+      };
+      if (m.includes('2.5')) {
+        generationConfig.thinkingConfig = { thinkingBudget: 0 };
       }
-      const text = (data?.candidates?.[0]?.content?.parts || [])
-        .filter(p => typeof p?.text === 'string' && !p.thought)
-        .map(p => p.text)
-        .join('')
-        .trim();
-      if (text) return res.json({ text });
+
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 10000);
+      try {
+        const r = await fetch(url, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'x-goog-api-key': apiKey
+          },
+          body: JSON.stringify({
+            systemInstruction: systemInstruction ? { parts: [{ text: String(systemInstruction) }] } : undefined,
+            contents: Array.isArray(contents) ? contents : [],
+            generationConfig
+          }),
+          signal: controller.signal
+        });
+
+        const data = await r.json().catch(() => ({}));
+        if (!r.ok) {
+          lastErr = data?.error?.message || `HTTP ${r.status}`;
+          console.error('[PolyVibe /api/chat]', m, r.status, lastErr);
+          continue;
+        }
+
+        const text = (data?.candidates?.[0]?.content?.parts || [])
+          .filter(p => typeof p?.text === 'string' && !p.thought)
+          .map(p => p.text)
+          .join('')
+          .trim();
+
+        if (text) return res.json({ text, model: m });
+      } catch (fetchErr) {
+        lastErr = fetchErr?.name === 'AbortError' ? `${m} zaman aşımı` : (fetchErr?.message || 'Bağlantı hatası');
+        console.error('[PolyVibe /api/chat]', m, lastErr);
+      } finally {
+        clearTimeout(timer);
+      }
     }
 
     return res.status(502).json({ error: lastErr });
   } catch (err) {
+    console.error('[PolyVibe /api/chat] Kritik hata:', err);
     return res.status(500).json({ error: err?.message || 'Sunucu hatası' });
   }
 });
