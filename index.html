@@ -884,7 +884,7 @@
         savedAccounts: state.savedAccounts,
         persona: state.persona,
         customChars: state.customChars,
-        chats: state.chats,
+        chats: Object.fromEntries(Object.entries(state.chats || {}).map(([k, arr]) => [k, Array.isArray(arr) ? arr.filter(m => !m.isError) : []])),
         memories: state.memories,
         stories: state.stories,
         likedIds: state.likedIds,
@@ -1392,7 +1392,7 @@
         await fsMod.setDoc(ref, {
           persona: state.persona,
           customChars: safeCustom,
-          chats: state.chats,
+          chats: Object.fromEntries(Object.entries(state.chats || {}).map(([k, arr]) => [k, Array.isArray(arr) ? arr.filter(m => !m.isError) : []])),
           memories: state.memories,
           stories: state.stories,
           likedIds: state.likedIds,
@@ -1803,11 +1803,9 @@
       };
     }
 
-    const GEMINI_TEXT_MODELS = [
-      'gemini-2.5-flash',
-      'gemini-2.5-flash-lite',
-      'gemini-2.0-flash'
-    ];
+    // ==================== POLYVIBE AI CLIENT (REBUILT FROM SCRATCH) ====================
+    let directDiscoveredModels = [];
+    let directDiscoveredAt = 0;
 
     function extractGeminiText(data) {
       const parts = data?.candidates?.[0]?.content?.parts;
@@ -1819,7 +1817,17 @@
         .trim();
     }
 
-    function buildSystemInstruction(char, modeId, history, isContinue, forcedSpeaker) {
+    function withTimeout(promise, ms = 28000) {
+      return new Promise((resolve, reject) => {
+        const timer = setTimeout(() => reject(new Error('İstek zaman aşımına uğradı')), ms);
+        promise.then(
+          v => { clearTimeout(timer); resolve(v); },
+          e => { clearTimeout(timer); reject(e); }
+        );
+      });
+    }
+
+    function buildDirectPrompt(char, modeId, history, isContinue, forcedSpeaker, avoidText = '') {
       const userName = (state.persona?.name || state.user?.name || 'Gezgin').trim() || 'Gezgin';
       const userBio = (state.persona?.bio || '').trim();
       const mems = (state.memories?.[char.id] || []).filter(Boolean);
@@ -1827,56 +1835,42 @@
       const mode = getChatModeById(modeId);
 
       const modeGuide = mode.id === 'standard'
-        ? 'Kısa, akıcı, doğrudan ve doğal diyalog kur (1–3 cümle). Uzun betimlemeler yapma, gerçek bir insan gibi konuş.'
+        ? 'Doğal, akıcı ve gerçekçi günlük Türkçe diyalog kur (1–3 cümle). Gereksiz uzun betimleme yapma.'
         : mode.id === 'immersive'
-        ? 'Jestleri, bakışları ve sahne hareketlerini *yıldız içinde* vererek canlı rol yap (2–4 cümle). Her turda farklı bir fiziksel hareket veya ortam detayı kullan.'
-        : 'Atmosferik, duygu ve gerilim yüklü, edebi ama akıcı sahne anlatımı yap (3–5 cümle).';
+        ? 'Kısa jest ve sahne hareketlerini *yıldız içinde* vererek canlı rol yap (2–4 cümle). Her turda farklı fiziksel hareket ve ortam detayı kullan.'
+        : 'Atmosferik, duygu ve gerilim yüklü ama akıcı bir sahne anlatımı yap (3–5 cümle).';
 
-      const candidGuide = state.settings.candidAI
-        ? 'Açık sözlü, dobra, zeki ve gerçekçi ol. Yapay asistan kibarlığı veya klişe ("Anlıyorum", "Çok ilginç", "Dürüst olayım", "Bunu beklemiyordum") kalıplarını KESİNLİKLE kullanma. Karakterin gerçek hislerini, şakasını, sitemini, merakını veya çekiciliğini doğrudan yansıt.'
-        : 'Karakterin doğal ve uyumlu kişiliğine sadık kal, klişelerden kaçın.';
+      const toneGuide = state.settings.candidAI
+        ? 'Açık sözlü, gerçekçi, zeki ve dobra ol. Yapay asistan kibarlığı veya basmakalıp dolgu cümleleri kullanma.'
+        : 'Karakterin doğal kişiliğine sadık kal, samimi ve klişesiz konuş.';
 
-      const recentModelReplies = (history || [])
-        .filter(m => m.role === 'model' && !m.isScene && m.text)
-        .slice(-6)
-        .map(m => m.text.slice(0, 160));
-
-      let multiCharBlock = '';
+      let castBlock = '';
       if (storyData.cast.length > 0) {
         const castLines = storyData.cast.map((ec, i) => {
           const nm = (ec.name || `Karakter ${i + 2}`).trim();
           const role = ec.role ? ` (${ec.role})` : '';
-          return `- ${nm}${role}: ${ec.personality || 'Sahnede aktif bir karakter'}`;
+          return `- ${nm}${role}: ${ec.personality || 'Sahnede aktif karakter'}`;
         }).join('\n');
-
-        if (forcedSpeaker && forcedSpeaker !== '__ALL__') {
-          multiCharBlock = `\nSAHNEDEKİ EK KARAKTERLER:\n${castLines}\n\nÖZEL SAHNE TALİMATI: Bu turda özellikle **${forcedSpeaker}:** ön planda konuşsun ve tepki versin. Satır başında "**${forcedSpeaker}:** " kullan.`;
-        } else {
-          multiCharBlock = `\nSAHNEDEKİ EK KARAKTERLER:\n${castLines}\n\nÇOKLU KARAKTER KURALI: Bu sahnede birden fazla karakter var. Hem **${char.name}:** hem de ek karakterler (${storyData.cast.map(c => c.name).filter(Boolean).join(', ')}) kendi kişiliklerine göre sırayla konuşsun veya araya girsin. Her konuşmacıyı yeni satırda "**Adı:** " etiketiyle başlat.`;
-        }
+        castBlock = forcedSpeaker && forcedSpeaker !== '__ALL__'
+          ? `SAHNEDEKİ DİĞER KARAKTERLER:\n${castLines}\nBu turda özellikle **${forcedSpeaker}:** ön planda konuşsun (satırı "**${forcedSpeaker}:** " ile başlat).`
+          : `SAHNEDEKİ DİĞER KARAKTERLER:\n${castLines}\nHer konuşmacıyı yeni satırda "**Adı:** " etiketiyle başlat.`;
       }
 
-      return [
+      const systemInstruction = [
         `Sen "${char.name}" karakterini (ve varsa sahnedeki diğer karakterleri) Türkçe olarak canlandırıyorsun.`,
         char.tagline ? `Özet: ${char.tagline}` : '',
-        char.personality ? `Ana Karakter Kişiliği: ${char.personality}` : '',
+        char.personality ? `Kişilik: ${char.personality}` : '',
         storyData.plot ? `HİKAYE / SENARYO:\n${storyData.plot}` : '',
-        multiCharBlock,
-        `Karşındaki kullanıcının adı: ${userName}.${userBio ? ` Hakkında: ${userBio}` : ''}`,
-        mems.length ? `KALICI HAFIZA NOTLARI (asla unutma):\n- ${mems.join('\n- ')}` : '',
-        `SOHBET MODU (${mode.label}): ${modeGuide}`,
-        candidGuide,
-        'KALİTE VE ÇEŞİTLİLİK KURALLARI (ZORUNLU):\n- Önce kullanıcının son mesajındaki spesifik detaya doğrudan tepki ver, ardından sohbeti veya sahneyi YENİ bir bilgi, soru, duygu ya da hamleyle ileri taşı.\n- Her mesajda kullanıcının adını tekrarlama (sadece doğal olduğunda kullan).\n- Aynı cümle başlangıçlarını ve aynı aksiyonları ("*Gözlerinin içine bakıp...*", "*Hafifçe gülümseyip...*", "*Derin bir nefes alıp...*") üst üste kullanma.\n- Kullanıcının yerine konuşma veya onun adına karar verme.',
-        isContinue ? 'DEVAM ET TALİMATI: Kullanıcı adına konuşmadan sahneyi beklenmedik veya sürükleyici bir detayla bir adım ileri taşı.' : '',
-        recentModelReplies.length ? `KESİN TEKRAR YASAĞI: Aşağıdaki önceki yanıtlarında kullandığın kelimeleri, kalıpları, jestleri ve cümle yapılarını ASLA tekrarlama:\n${recentModelReplies.map((r, i) => `${i + 1}) ${r}`).join('\n')}` : '',
-        'Her zaman doğal, güncel konuşma Türkçesiyle yanıt ver. Yapay zeka olduğunu asla söyleme.'
+        castBlock,
+        `Karşındaki kişinin adı: ${userName}.${userBio ? ` Hakkında: ${userBio}` : ''}`,
+        mems.length ? `KALICI HAFIZA:\n- ${mems.join('\n- ')}` : '',
+        `MOD (${mode.label}): ${modeGuide}\n${toneGuide}`,
+        'DOĞALLIK: Kullanıcının son sözüne doğrudan tepki ver ve sohbeti yeni bir detay, duygu veya soruyla ileri taşı. Aynı jesti veya açılışı üst üste tekrarlama. Yapay zeka olduğunu asla söyleme.'
       ].filter(Boolean).join('\n\n');
-    }
 
-    function normalizeGeminiContents(history, isContinue, forcedSpeaker) {
       const cleaned = (history || [])
-        .filter(m => !m.isScene && m.text && m.text.trim())
-        .slice(-28)
+        .filter(m => !m.isScene && !m.isError && m.text && m.text.trim())
+        .slice(-24)
         .map(m => ({
           role: m.role === 'user' ? 'user' : 'model',
           text: applyUserVars(m.text.trim())
@@ -1890,49 +1884,62 @@
           merged.push({ ...item });
         }
       }
-
       if (!merged.length || merged[0].role !== 'user') {
-        merged.unshift({ role: 'user', text: '(Sahne başlıyor.)' });
+        merged.unshift({ role: 'user', text: '(Sohbet başlıyor.)' });
       }
-
       if (isContinue || merged[merged.length - 1].role !== 'user') {
         const cue = forcedSpeaker && forcedSpeaker !== '__ALL__'
-          ? `(Şimdi sahnede özellikle ${forcedSpeaker} konuşsun ve tepki versin.)`
-          : '(Sahneyi ve konuşmayı tekrar etmeden bir adım ileri taşı.)';
-        if (merged[merged.length - 1].role === 'user') {
-          merged[merged.length - 1].text += '\n' + cue;
-        } else {
-          merged.push({ role: 'user', text: cue });
-        }
+          ? `(Şimdi sahnede özellikle ${forcedSpeaker} konuşsun; taze bir tepki ver.)`
+          : '(Sahneyi önceki cümleleri tekrarlamadan yeni bir ayrıntı veya hamleyle ilerlet.)';
+        if (merged[merged.length - 1].role === 'user') merged[merged.length - 1].text += '\n' + cue;
+        else merged.push({ role: 'user', text: cue });
+      }
+      if (avoidText) {
+        merged[merged.length - 1].text += `\n(Önceki şu taslaktan tamamen farklı bir tepki yaz: "${avoidText.slice(0, 120)}")`;
       }
 
-      return merged.map(m => ({ role: m.role, parts: [{ text: m.text }] }));
+      return {
+        systemInstruction,
+        contents: merged.map(m => ({ role: m.role, parts: [{ text: m.text }] }))
+      };
     }
 
-    function withTimeout(promise, ms = 14000) {
-      return new Promise((resolve, reject) => {
-        const timer = setTimeout(() => reject(new Error('Zaman aşımı')), ms);
-        promise.then(
-          v => { clearTimeout(timer); resolve(v); },
-          e => { clearTimeout(timer); reject(e); }
-        );
-      });
+    async function discoverDirectGeminiModels(apiKey) {
+      if (directDiscoveredModels.length && Date.now() - directDiscoveredAt < 600000) {
+        return directDiscoveredModels;
+      }
+      try {
+        const res = await withTimeout(fetch('https://generativelanguage.googleapis.com/v1beta/models', {
+          headers: { 'x-goog-api-key': apiKey }
+        }), 8000);
+        if (res.ok) {
+          const data = await res.json().catch(() => ({}));
+          const list = (data?.models || [])
+            .filter(m => Array.isArray(m.supportedGenerationMethods) && m.supportedGenerationMethods.includes('generateContent'))
+            .map(m => String(m.name || '').replace(/^models\//, ''))
+            .filter(name => /^gemini-/i.test(name) && !/^gemini-(1\.|2\.0)/i.test(name) && !/(embedding|tts|image|audio|vision|aqa|robotics)/i.test(name));
+          const flash = list.filter(n => /flash/i.test(n)).reverse();
+          const others = list.filter(n => !/flash/i.test(n)).reverse();
+          directDiscoveredModels = [...flash, ...others].slice(0, 6);
+          directDiscoveredAt = Date.now();
+        }
+      } catch {}
+      return directDiscoveredModels.length ? directDiscoveredModels : ['gemini-2.5-flash', 'gemini-2.5-flash-lite', 'gemini-3.0-flash', 'gemini-3.8-flash'];
     }
 
-    async function callGeminiText(systemInstruction, contents, apiKey) {
-      if (!apiKey) throw new Error('Gemini API anahtarı yok');
+    async function callGeminiText(systemInstruction, contents, apiKey, temperature = 0.98) {
+      if (!apiKey) throw new Error('Gemini API anahtarı tanımlı değil.');
+      const models = await discoverDirectGeminiModels(apiKey);
       let lastErr = null;
-      for (const model of GEMINI_TEXT_MODELS) {
+      for (const model of models) {
         try {
-          const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
+          const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
           const generationConfig = {
-            temperature: 0.95,
+            temperature,
             topP: 0.95,
-            maxOutputTokens: 450
+            maxOutputTokens: 900
           };
-          if (model.includes('2.5')) {
-            generationConfig.thinkingConfig = { thinkingBudget: 0 };
-          }
+          if (model.includes('2.5')) generationConfig.thinkingConfig = { thinkingBudget: 0 };
           const res = await withTimeout(fetch(url, {
             method: 'POST',
             headers: {
@@ -1942,9 +1949,15 @@
             body: JSON.stringify({
               systemInstruction: { parts: [{ text: systemInstruction }] },
               contents,
-              generationConfig
+              generationConfig,
+              safetySettings: [
+                { category: 'HARM_CATEGORY_HARASSMENT', threshold: 'BLOCK_NONE' },
+                { category: 'HARM_CATEGORY_HATE_SPEECH', threshold: 'BLOCK_NONE' },
+                { category: 'HARM_CATEGORY_SEXUALLY_EXPLICIT', threshold: 'BLOCK_NONE' },
+                { category: 'HARM_CATEGORY_DANGEROUS_CONTENT', threshold: 'BLOCK_NONE' }
+              ]
             })
-          }), 12000);
+          }), 16000);
           if (!res.ok) {
             const errData = await res.json().catch(() => ({}));
             throw new Error(errData?.error?.message || `HTTP ${res.status}`);
@@ -1960,7 +1973,7 @@
           lastErr = err;
         }
       }
-      throw lastErr || new Error('Gemini yanıt vermedi');
+      throw lastErr || new Error('Gemini yanıt vermedi.');
     }
 
     async function callCustomOpenAIText(systemInstruction, history, isContinue, forcedSpeaker) {
@@ -1970,7 +1983,7 @@
       if (!endpoint || !apiKey) throw new Error('Özel API bilgileri eksik.');
 
       const messages = [{ role: 'system', content: systemInstruction }];
-      for (const m of (history || []).filter(x => !x.isScene && x.text).slice(-24)) {
+      for (const m of (history || []).filter(x => !x.isScene && !x.isError && x.text).slice(-24)) {
         messages.push({
           role: m.role === 'user' ? 'user' : 'assistant',
           content: applyUserVars(m.text)
@@ -1979,7 +1992,7 @@
       if (isContinue || messages[messages.length - 1].role !== 'user') {
         const cue = forcedSpeaker && forcedSpeaker !== '__ALL__'
           ? `(Şimdi ${forcedSpeaker} konuşsun.)`
-          : '(Sahneyi devam ettir.)';
+          : '(Sahneyi yeni bir ayrıntıyla devam ettir.)';
         messages.push({ role: 'user', content: cue });
       }
 
@@ -1989,8 +2002,8 @@
           'Content-Type': 'application/json',
           'Authorization': `Bearer ${apiKey}`
         },
-        body: JSON.stringify({ model, messages, temperature: 0.9, max_tokens: 600 })
-      }), 14000);
+        body: JSON.stringify({ model, messages, temperature: 0.95, max_tokens: 700 })
+      }), 20000);
       if (!res.ok) throw new Error(`Özel API Hatası (${res.status})`);
       const data = await res.json();
       const txt = data?.choices?.[0]?.message?.content?.trim();
@@ -1998,144 +2011,81 @@
       return txt;
     }
 
-    function generateLocalSmartReply(char, history, modeId, isContinue, forcedSpeaker) {
-      const userName = (state.persona?.name || state.user?.name || 'Gezgin').trim() || 'Gezgin';
+    async function generateAIReply(char, history, modeId, isContinue = false, forcedSpeaker = null, avoidText = '') {
       const storyData = getStoryDataForChar(char);
-      const lastUserMsg = [...(history || [])].reverse().find(m => m.role === 'user' && m.text)?.text || '';
-      const recentTexts = (history || []).filter(m => m.role === 'model' && m.text).slice(-10).map(m => m.text);
-      const low = lastUserMsg.toLowerCase();
-
-      const pickFresh = (pool) => {
-        const unused = pool.filter(line => !recentTexts.some(r => r.includes(line.slice(0, 35))));
-        const list = unused.length ? unused : pool;
-        return list[Math.floor(Math.random() * list.length)];
-      };
-
-      const isQuestion = low.includes('?') || low.includes('neden') || low.includes('niye') || low.includes('ne ') || low.includes('kim');
-      const isTense = low.includes('aldat') || low.includes('yalan') || low.includes('sinir') || low.includes('git') || low.includes('kız') || low.includes('bitti');
-      const isWarm = low.includes('sev') || low.includes('aşk') || low.includes('öp') || low.includes('sarıl') || low.includes('özle');
-
-      if (storyData.cast.length > 0) {
-        const extra = storyData.cast.find(c => forcedSpeaker && c.name?.toLowerCase() === forcedSpeaker.toLowerCase()) || storyData.cast[0];
-        const extraName = (extra?.name || 'İkinci Karakter').trim();
-
-        if (forcedSpeaker && forcedSpeaker !== '__ALL__' && forcedSpeaker.toLowerCase() === extraName.toLowerCase()) {
-          return pickFresh([
-            `**${extraName}:** *Bir adım öne çıkıp doğrudan gözlerinin içine bakıyor.* ${userName}, beni dinlemeden hüküm verme. Ortada düşündüğünden fazlası var.`,
-            `**${extraName}:** *Derin bir nefes alıp sesini alçaltıyor.* Tamam, açık konuşalım ${userName}. ${char.name} ile aramızda olanları saklamanın bir anlamı kalmadı.`,
-            `**${extraName}:** *Omuzlarını dikleştirip gergin bir gülümsemeyle bakıyor.* Benden çekinmene gerek yok ${userName}, ne sormak istiyorsan direkt sor.`
-          ]);
-        }
-
-        const duoPool = isTense
-          ? [
-              `**${char.name}:** *Sesi titreyerek sana yaklaşıyor.* ${userName}, lütfen bir saniye dur! Gördüğün şeyin tamamı bu değil, açıklamama izin ver.\n\n**${extraName}:** *Araya girip kollarını kavuşturuyor.* Bırak konuşsun ${userName}, ama dürüst olacaksak her şeyi şimdi dökelim ortaya.`,
-              `**${char.name}:** *Gözlerini kaçırıp tekrar sana dönüyor.* Tamam, hata yaptım ${userName}, inkar etmeyeceğim...\n\n**${extraName}:** *Net bir tonda ekliyor.* Sadece ona yüklenme ${userName}, işin içinde benim payım da var.`
-            ]
-          : [
-              `**${char.name}:** *Sana dönüp düşünceli bir bakış atıyor.* ${userName}, az önce söylediğin şey üzerine ciddi ciddi düşünüyorum.\n\n**${extraName}:** *Başını sallayarak sohbete katılıyor.* Bence ${userName} haklı. Lafı dolandırmak yerine şimdi bir karar verelim.`,
-              `**${char.name}:** *Hafifçe gülümseyip başını eğiyor.* Senin tepkini merak ediyordum zaten ${userName}.\n\n**${extraName}:** *Yanınızdan sesleniyor.* Beni de hesaba katın, bu işin dışında kalmaya hiç niyetim yok.`
-            ];
-        return pickFresh(duoPool);
-      }
-
-      const pool = isTense
-        ? [
-            `*Kaşlarını çatıp doğrudan gözlerinin içine bakıyor.* Açık konuşayım ${userName}, şu an üstüme gelmen hiçbir şeyi çözmüyor. Sakince anlat, derdin tam olarak ne?`,
-            `*Derin bir nefes alıp bir adım geri çekiliyor.* Tamam ${userName}, seni anlıyorum ama ben de susup kenarda bekleyecek değilim.`,
-            `*Sesini netleştirip masaya yaslanıyor.* Madem kartları açıyoruz, o zaman hiçbir şeyi gizlemeden konuşalım ${userName}.`
-          ]
-        : isWarm
-        ? [
-            `*Yüzüne sıcak bir gülümseme yayılıyor, sana biraz daha yaklaşıyor.* Bunu senden duymak sandığından çok daha iyi hissettirdi ${userName}.`,
-            `*Gözleri parlayarak hafifçe gülüyor.* Her seferinde doğru kelimeleri nasıl buluyorsun bilmiyorum ${userName}, ama devam etmeni istiyorum.`,
-            `*Elini uzatıp yumuşak bir tonda konuşuyor.* Şu an başka hiçbir yerde olmak istemezdim ${userName}, ciddiyim.`
-          ]
-        : isQuestion
-        ? [
-            `*Kısa bir an düşünüp dürüstçe gülümsüyor.* Lafı dolandırmayayım ${userName}: bunun cevabı aslında senin ne istediğine bağlı.`,
-            `*Başını hafifçe yana eğip sana bakıyor.* Bunu sorman iyi oldu ${userName}. Gerçeği duymaya hazırsan açıkça söyleyeyim.`,
-            `*Gözlerini senden ayırmadan yanıtlıyor.* Basit bir soru değil ama kaçmayacağım ${userName} — seninle aynı taraftayım.`
-          ]
-        : isContinue
-        ? [
-            `*Kısa bir sessizliğin ardından tekrar sana dönüyor.* Ee ${userName}, susup kalacak mısın yoksa aklındakini sonunda söyleyecek misin?`,
-            `*Bir adım yaklaşıp meraklı bir ifadeyle süzüyor.* Bakışlarından bir şey sakladığın belli oluyor ${userName}, dökül bakalım.`,
-            `*Hafifçe gülümseyip konuyu bir adım ileri taşıyor.* Bence burada durmayalım ${userName}, sıradaki hamlemiz ne olacak?`
-          ]
-        : [
-            `*Gözlerinin içine bakıp samimi bir gülümsemeyle karşılık veriyor.* Dürüst olayım ${userName}, bunu söylemeni beklemiyordum ama hoşuma gitti.`,
-            `*Başını hafifçe sallayıp sana doğru eğiliyor.* İlginç bir bakış açısı ${userName}. Peki bundan sonra ne yapmayı planlıyorsun?`,
-            `*Kısa bir kahkaha atıp rahatça arkasına yaslanıyor.* Seninle konuşurken zamanın nasıl geçtiğini fark etmiyorum bile ${userName}.`,
-            `*İfadesi biraz daha ciddileşiyor ama gözleri yumuşak.* Açıkçası bu konuda senin fikrin benim için önemli ${userName}, devam et.`
-          ];
-
-      return pickFresh(pool);
-    }
-
-    async function generateAIReply(char, history, modeId, isContinue = false, forcedSpeaker = null) {
-      const systemInstruction = buildSystemInstruction(char, modeId, history, isContinue, forcedSpeaker);
 
       if (state.settings.useCustomApi && state.settings.customEndpoint && state.settings.customApiKey) {
-        try {
-          return await callCustomOpenAIText(systemInstruction, history, isContinue, forcedSpeaker);
-        } catch (err) {
-          showToast('Özel API hatası, yedek motora geçildi: ' + err.message, 'info');
-        }
+        const { systemInstruction } = buildDirectPrompt(char, modeId, history, isContinue, forcedSpeaker, avoidText);
+        return await callCustomOpenAIText(systemInstruction, history, isContinue, forcedSpeaker);
       }
 
-      const contents = normalizeGeminiContents(history, isContinue, forcedSpeaker);
       const serverBase = getBackendServerUrl();
 
+      // 1) Primary live server AI engine (Railway /api/chat with server-side anti-repetition)
       if (serverBase && !state.settings.geminiApiKey) {
-        try {
-          const r = await withTimeout(fetch(`${serverBase}/api/chat`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ systemInstruction, contents })
-          }), 16000);
-          const data = await r.json().catch(() => ({}));
-          if (r.ok && data?.text) {
-            state.liveAiMode = 'live';
-            updateUserChrome();
-            return data.text;
-          }
-          showToast('AI Sunucu Hatası: ' + (data?.error || `HTTP ${r.status}`), 'error');
-        } catch (err) {
-          showToast('Sunucuya ulaşılamadı: ' + (err?.message || 'Zaman aşımı'), 'error');
-        }
+        const cleanHistory = (history || [])
+          .filter(m => !m.isScene && !m.isError && m.text && m.text.trim())
+          .slice(-26)
+          .map(m => ({ role: m.role === 'user' ? 'user' : 'model', text: m.text }));
 
-        state.liveAiMode = 'local';
-        updateUserChrome();
-        return generateLocalSmartReply(char, history, modeId, isContinue, forcedSpeaker);
+        const payload = {
+          character: {
+            id: char.id,
+            name: char.name,
+            tagline: char.tagline || '',
+            personality: char.personality || ''
+          },
+          story: storyData,
+          persona: {
+            name: (state.persona?.name || state.user?.name || 'Gezgin').trim() || 'Gezgin',
+            bio: (state.persona?.bio || '').trim()
+          },
+          memories: (state.memories?.[char.id] || []).filter(Boolean),
+          mode: modeId || state.settings.chatMode || 'standard',
+          candidAI: state.settings.candidAI !== false,
+          history: cleanHistory,
+          isContinue: Boolean(isContinue),
+          forcedSpeaker: forcedSpeaker || null,
+          avoidText: avoidText || ''
+        };
+
+        const r = await withTimeout(fetch(`${serverBase}/api/chat`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        }), 28000);
+
+        const data = await r.json().catch(() => ({}));
+        if (r.ok && data?.text) {
+          state.liveAiMode = 'live';
+          updateUserChrome();
+          return data.text;
+        }
+        throw new Error(data?.error || `Sunucu Hatası (HTTP ${r.status})`);
       }
 
+      // 2) Direct Gemini API key mode (if user entered their own key in Settings)
       if (state.settings.geminiApiKey) {
-        try {
-          return await callGeminiText(systemInstruction, contents, state.settings.geminiApiKey);
-        } catch (err) {
-          showToast('Gemini Hatası: ' + (err?.message || 'Yanıt alınamadı'), 'error');
-        }
+        const { systemInstruction, contents } = buildDirectPrompt(char, modeId, history, isContinue, forcedSpeaker, avoidText);
+        return await callGeminiText(systemInstruction, contents, state.settings.geminiApiKey, avoidText ? 1.12 : 0.98);
       }
 
-      state.liveAiMode = 'local';
-      updateUserChrome();
-      return generateLocalSmartReply(char, history, modeId, isContinue, forcedSpeaker);
+      throw new Error('AI sunucusu veya Gemini API anahtarı bulunamadı.');
     }
 
     async function generateReplySuggestions(char, history) {
-      const lastModel = [...(history || [])].reverse().find(m => m.role === 'model' && !m.isScene && m.text)?.text || '';
+      const lastModel = [...(history || [])].reverse().find(m => m.role === 'model' && !m.isScene && !m.isError && m.text)?.text || '';
       const storyData = getStoryDataForChar(char);
       const fallback = storyData.cast.length > 0
         ? [
-            `*Derin bir nefes alıp ikisine birden bakıyorum.* İkiniz de susmayın, şimdi her şeyi açıkça anlatın.`,
-            `${char.name}, önce seni dinliyorum ama ${storyData.cast[0].name || 'diğer kişi'} de tek kelime saklamasın.`,
-            `*Sakin kalmaya çalışarak gülümsüyorum.* Pekala, bakalım bu işin sonu nereye varacak.`
+            `İkiniz de susmayın, şimdi her şeyi açıkça anlatın.`,
+            `${char.name}, önce seni dinliyorum ama ${storyData.cast[0].name || 'diğer kişi'} de saklamasın.`,
+            `Pekala, bakalım bu işin sonu nereye varacak.`
           ]
         : [
-            `*Gözlerinin içine bakarak gülümsüyorum.* Dürüst ol, gerçekten böyle mi hissediyorsun?`,
+            `Dürüst ol, gerçekten böyle mi hissediyorsun?`,
             `Lafı dolandırmadan sorayım ${char.name}, benden tam olarak ne bekliyorsun?`,
-            `*Bir adım yaklaşıp sesimi alçaltıyorum.* Madem öyle, birlikte deneyip görelim.`
+            `Madem öyle, birlikte deneyip görelim.`
           ];
 
       try {
@@ -2148,14 +2098,14 @@
           const r = await withTimeout(fetch(`${serverBase}/api/chat`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ systemInstruction: sys, contents })
-          }), 12000);
+            body: JSON.stringify({ systemInstruction: sys, contents, skipRepetitionCheck: true, maxOutputTokens: 220 })
+          }), 14000);
           if (r.ok) {
             const data = await r.json().catch(() => ({}));
             txt = data?.text || '';
           }
         } else if (state.settings.geminiApiKey) {
-          txt = await callGeminiText(sys, contents, state.settings.geminiApiKey);
+          txt = await callGeminiText(sys, contents, state.settings.geminiApiKey, 0.9);
         }
         const lines = txt.split('\n').map(l => l.replace(/^[\d\-•*.)\s]+/, '').trim()).filter(Boolean).slice(0, 3);
         return lines.length >= 2 ? lines : fallback;
@@ -3694,6 +3644,19 @@
 
       box.innerHTML = msgs.map((m, idx) => {
         const isUser = m.role === 'user';
+        if (m.isError) {
+          return `
+            <div class="flex justify-start msg-anim">
+              <div class="max-w-[86%] sm:max-w-[74%] rounded-2xl px-3.5 py-2.5 bg-rose-950/85 border border-rose-400/35 text-rose-100 space-y-2 shadow-lg">
+                <div class="text-xs font-bold leading-relaxed">⚠️ ${escapeHtml(m.text || 'Yapay zeka yanıt veremedi.')}</div>
+                <div class="flex items-center gap-2">
+                  <button data-retry-err="${idx}" type="button" class="msg-retry-btn px-3 py-1 rounded-xl bg-rose-600 hover:bg-rose-500 text-[11px] font-extrabold text-white">🔄 Tekrar Dene</button>
+                  <button data-del-msg="${idx}" type="button" class="msg-del-btn px-2.5 py-1 rounded-xl bg-white/10 hover:bg-white/20 text-[11px] font-bold text-rose-100">Kapat</button>
+                </div>
+              </div>
+            </div>
+          `;
+        }
         if (m.isScene && m.image) {
           return `
             <div class="flex justify-start msg-anim">
@@ -3713,7 +3676,7 @@
               <div class="text-[13.5px] leading-relaxed break-words">${formatRoleplayText(m.text)}</div>
               <div class="flex items-center justify-end gap-2 text-[10px] text-gray-300/80 pt-0.5">
                 ${!isUser ? `<button data-speak-msg="${idx}" type="button" class="msg-speak-btn hover:text-white" title="Sesli Dinle">🔊</button>` : ''}
-                ${!isUser && idx === msgs.length - 1 && !m.isGreeting ? `<button data-regen-msg="${idx}" type="button" class="msg-regen-btn hover:text-white" title="Yeniden Üret">🔄</button>` : ''}
+                ${!isUser && idx === msgs.length - 1 && !m.isGreeting ? `<button data-regen-msg="${idx}" type="button" class="msg-regen-btn hover:text-white" title="Farklı Cevap Üret">🔄</button>` : ''}
                 <button data-edit-msg="${idx}" type="button" class="msg-edit-btn hover:text-white" title="Düzenle">✏️</button>
                 ${!m.isGreeting ? `<button data-del-msg="${idx}" type="button" class="msg-del-btn hover:text-rose-300" title="Sil">🗑</button>` : ''}
               </div>
@@ -3737,22 +3700,36 @@
           if (msg) speakText(msg.text, char.voice);
         };
       });
+      box.querySelectorAll('.msg-retry-btn').forEach(btn => {
+        btn.onclick = () => {
+          const idx = Number(btn.dataset.retryErr);
+          const errMsg = msgs[idx];
+          const args = errMsg?.retryArgs || {};
+          msgs.splice(idx, 1);
+          renderMessages();
+          triggerAIResponse(Boolean(args.isContinue), args.forcedSpeaker || null, args.avoidText || '');
+        };
+      });
       box.querySelectorAll('.msg-regen-btn').forEach(btn => {
         btn.onclick = () => {
           const idx = Number(btn.dataset.regenMsg);
+          const rejectedText = msgs[idx]?.text || '';
           msgs.splice(idx, 1);
           bumpGlobalStat(char.id, 'messages', -1);
           scheduleSave();
-          triggerAIResponse(false, null);
+          triggerAIResponse(false, null, rejectedText);
         };
       });
       box.querySelectorAll('.msg-del-btn').forEach(btn => {
         btn.onclick = () => {
           const idx = Number(btn.dataset.delMsg);
           if (msgs[idx]) {
+            const wasErr = Boolean(msgs[idx].isError);
             msgs.splice(idx, 1);
-            bumpGlobalStat(char.id, 'messages', -1);
-            scheduleSave();
+            if (!wasErr) {
+              bumpGlobalStat(char.id, 'messages', -1);
+              scheduleSave();
+            }
             renderMessages();
           }
         };
@@ -3794,7 +3771,7 @@
       document.getElementById('chat-ideas-bar')?.classList.add('hidden');
 
       const cid = state.activeCharId;
-      state.chats[cid] = state.chats[cid] || [];
+      state.chats[cid] = (state.chats[cid] || []).filter(m => !m.isError);
       state.chats[cid].push({
         id: 'u_' + Date.now(),
         role: 'user',
@@ -3805,41 +3782,43 @@
       scheduleSave();
       renderMessages();
 
-      await triggerAIResponse(false, null);
+      await triggerAIResponse(false, null, '');
     }
 
-    async function triggerAIResponse(isContinue = false, forcedSpeaker = null) {
+    async function triggerAIResponse(isContinue = false, forcedSpeaker = null, avoidText = '') {
       if (state.isGenerating || !state.activeCharId) return;
       const cid = state.activeCharId;
       const char = getCharacterById(cid);
       if (!char) return;
 
+      state.chats[cid] = (state.chats[cid] || []).filter(m => !m.isError);
       state.isGenerating = true;
       renderMessages();
       try {
-        const reply = await generateAIReply(char, state.chats[cid], state.settings.chatMode, isContinue, forcedSpeaker);
+        const reply = await generateAIReply(char, state.chats[cid], state.settings.chatMode, isContinue, forcedSpeaker, avoidText);
         if (state.activeCharId !== cid) return;
-        state.chats[cid] = state.chats[cid] || [];
+        if (!reply || !String(reply).trim()) throw new Error('Yapay zeka boş yanıt döndürdü.');
         state.chats[cid].push({
           id: 'm_' + Date.now(),
           role: 'model',
-          text: reply || generateLocalSmartReply(char, state.chats[cid], state.settings.chatMode, isContinue, forcedSpeaker),
+          text: String(reply).trim(),
           ts: Date.now()
         });
         bumpGlobalStat(cid, 'messages', 1);
         scheduleSave();
       } catch (err) {
+        const errMsg = err?.message || 'Yapay zekaya ulaşılamadı.';
         if (state.activeCharId === cid) {
-          state.chats[cid] = state.chats[cid] || [];
           state.chats[cid].push({
-            id: 'm_' + Date.now(),
+            id: 'err_' + Date.now(),
             role: 'model',
-            text: generateLocalSmartReply(char, state.chats[cid], state.settings.chatMode, isContinue, forcedSpeaker),
+            isError: true,
+            text: errMsg,
+            retryArgs: { isContinue, forcedSpeaker, avoidText },
             ts: Date.now()
           });
-          scheduleSave();
         }
-        showToast('Yanıt yedek motordan verildi: ' + (err.message || 'Hata'), 'info');
+        showToast('AI Hatası: ' + errMsg, 'error');
       } finally {
         state.isGenerating = false;
         if (state.activeCharId === cid) renderMessages();
