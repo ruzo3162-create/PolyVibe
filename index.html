@@ -1102,13 +1102,17 @@
         state.cloud.online = true;
         state.cloud.backendMode = true;
         state.cloud.lastError = '';
-        if (Array.isArray(data.communityChars)) state.communityChars = data.communityChars;
+        const serverChars = Array.isArray(data.communityChars) ? data.communityChars : [];
+        state.communityChars = serverChars;
         if (Array.isArray(data.lobbyMessages)) state.lobbyMessages = data.lobbyMessages.slice(-80);
         if (data.globalStats && typeof data.globalStats === 'object') state.globalStats = data.globalStats;
         if (typeof data.onlineUsersCount === 'number') state.onlineUsersCount = Math.max(1, data.onlineUsersCount);
 
         updateUserChrome();
         renderActiveTab();
+
+        // Bu cihazda kayıtlı herkese açık karakterler sunucuda eksikse (örn. redeploy sonrası) otomatik senkronize et
+        syncAllPublicCharsToCloud(serverChars);
 
         if (serverEventSource) serverEventSource.close();
         if ('EventSource' in window) {
@@ -1121,6 +1125,9 @@
                   payload.char,
                   ...state.communityChars.filter(c => c.id !== payload.char.id)
                 ];
+                if (!state.activeCharId && state.activeTab === 'discover') renderDiscoverView();
+              } else if (payload.type === 'char_delete' && payload.id) {
+                state.communityChars = state.communityChars.filter(c => c.id !== payload.id);
                 if (!state.activeCharId && state.activeTab === 'discover') renderDiscoverView();
               } else if (payload.type === 'lobby_msg' && payload.msg?.id) {
                 if (!state.lobbyMessages.some(m => m.id === payload.msg.id)) {
@@ -1369,11 +1376,28 @@
       return out.length <= 500000 ? out : buildDynamicFallbackPortrait('anime', 'anime');
     }
 
-    async function syncAllPublicCharsToCloud() {
-      if (!state.cloud.online || !state.cloud.db) return;
+    async function syncAllPublicCharsToCloud(existingServerChars = null) {
+      if (!state.cloud.online && !state.cloud.backendMode && !state.cloud.db) return;
       const publicCustoms = (state.customChars || []).filter(c => c && c.id && c.isPublic !== false);
+      if (!publicCustoms.length) return;
+      const serverMap = new Map(
+        (Array.isArray(existingServerChars) ? existingServerChars : state.communityChars || [])
+          .filter(c => c?.id)
+          .map(c => [c.id, c])
+      );
+      let syncedCount = 0;
       for (const c of publicCustoms) {
-        await publishCharToCloud(c, true);
+        const remote = serverMap.get(c.id);
+        const localUpdated = Number(c.updatedAt || 0);
+        const remoteUpdated = Number(remote?.updatedAt || 0);
+        if (!remote || localUpdated > remoteUpdated) {
+          const withAvatar = state.avatarOverrides?.[c.id] ? { ...c, avatar: state.avatarOverrides[c.id] } : c;
+          const ok = await publishCharToCloud(withAvatar, true);
+          if (ok) syncedCount++;
+        }
+      }
+      if (syncedCount > 0) {
+        showToast(`🌐 ${syncedCount} karakterin sunucuya senkronize edildi (artık herkeste görünür).`, 'success');
       }
     }
 
@@ -1507,7 +1531,7 @@
       broadcastToRoom({ type: 'char_publish', char: pubPayload });
 
       const serverBase = getBackendServerUrl();
-      if (serverBase && state.cloud.backendMode) {
+      if (serverBase) {
         try {
           const r = await fetch(`${serverBase}/api/characters`, {
             method: 'POST',
@@ -1515,6 +1539,8 @@
             body: JSON.stringify({ room: state.cloud.roomId || 'polyvibe-global', char: pubPayload })
           });
           if (r.ok) {
+            state.cloud.online = true;
+            state.cloud.backendMode = true;
             if (!silent) showToast(`🌐 "${charObj.name}" sunucuda yayınlandı!`, 'success');
             return true;
           }
@@ -1560,7 +1586,15 @@
     }
 
     async function deleteCustomCharFromCloud(charId) {
-      if (!state.cloud.online || !state.cloud.db || !charId) return;
+      if (!charId) return;
+      const serverBase = getBackendServerUrl();
+      if (serverBase) {
+        try {
+          const room = encodeURIComponent(state.cloud.roomId || 'polyvibe-global');
+          await fetch(`${serverBase}/api/characters/${encodeURIComponent(charId)}?room=${room}`, { method: 'DELETE' });
+        } catch {}
+      }
+      if (!state.cloud.online || !state.cloud.db) return;
       try {
         const { fsMod } = state.cloud.fbModules;
         const roomColPrefix = state.cloud.roomId && state.cloud.roomId !== 'polyvibe-global'
